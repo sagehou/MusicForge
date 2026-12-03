@@ -38,6 +38,10 @@ var (
 	errOutputMaintenanceBusy = errors.New("Another output maintenance operation is running")
 )
 
+// Automatic fills wait for the conversion queue to idle; checking more often
+// only reads the same index again.
+const outputGainCheckInterval = 5 * time.Minute
+
 type loudnessReport struct {
 	State         string `json:"state"`
 	Total         int    `json:"total"`
@@ -608,6 +612,12 @@ func (a *App) beginOutputGain(ctx context.Context, all bool, ids []int64) (loudn
 	if err != nil {
 		return loudnessReport{}, false, err
 	}
+	return a.startOutputGain(list, all, ids)
+}
+
+// startOutputGain starts the batch from an already loaded library snapshot, so
+// automatic runs do not read the index twice.
+func (a *App) startOutputGain(list []Source, all bool, ids []int64) (loudnessReport, bool, error) {
 	selected := map[int64]bool{}
 	for _, id := range ids {
 		selected[id] = true
@@ -864,7 +874,7 @@ func (a *App) scheduleOutputGain(ctx context.Context) {
 		return
 	}
 	// Conversions finish in bursts; one check per album is enough.
-	a.loudnessNext = time.Now().Add(30 * time.Second)
+	a.loudnessNext = time.Now().Add(outputGainCheckInterval)
 	reached := a.loudnessPending
 	a.loudnessPending = map[int64]bool{}
 	a.loudnessMu.Unlock()
@@ -888,12 +898,12 @@ func (a *App) scheduleOutputGain(ctx context.Context) {
 	if len(ids) == 0 {
 		return
 	}
-	if _, started, err := a.beginOutputGain(ctx, false, ids); err != nil {
+	if _, started, err := a.startOutputGain(list, false, ids); err != nil {
 		if errors.Is(err, errOutputMaintenanceBusy) {
 			for id := range reached {
 				a.queueOutputGain(id)
 			}
-		} else if !errors.Is(err, errLibraryDisabled) {
+		} else {
 			a.logger.Error("automatic output gain fill failed", "error", err)
 		}
 	} else if started {

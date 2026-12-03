@@ -278,19 +278,35 @@ test("schedule and notifications share save, discard and secret controls", async
 test("workbench finds lyric candidates and saves pasted LRC for the scoped playable tracks", async ({ page }) => {
   await mock(page);
   const outside = { ...sources[0], id: 3, path: "Other/Album/01.flac", artist: "Other", output: "Other/Album/01.opus" };
+  const next = { ...sources[0], id: 4, title: "Second track", track: 2, path: "Artist/Album/02.flac", output: "Artist/Album/02.opus" };
   let text = "", writes = 0, searches = 0;
-  await routeLibrary(page, route => route.fulfill({ json: [text ? { ...sources[0], lyrics: { state: "ready", output: sources[0].output, signature: "current", checked: 100 } } : sources[0], sources[1], outside] }));
+  let candidateSaved = false;
+  let releaseRefresh!: () => void;
+  const heldRefresh = new Promise<void>(resolve => { releaseRefresh = resolve; });
+  const ready = (source: Source) => ({ state: "ready" as const, output: source.output, signature: "current", checked: 100 });
+  await routeLibrary(page, async route => {
+    if (candidateSaved && new URL(route.request().url()).pathname === "/api/library/scope") await heldRefresh;
+    return route.fulfill({ json: [candidateSaved ? { ...sources[0], lyrics: ready(sources[0]) } : sources[0], text ? { ...next, lyrics: ready(next) } : next, sources[1], outside] });
+  });
   await page.route("**/api/lyrics", route => route.fulfill({ json: { options: { providers: ["lrclib"], min_score: 96 }, report: { state: "idle" } } }));
+  const candidate = { index: 0, provider: "lrclib", title: "First track", artist: "Artist", album: "Album", duration: 120, high_confidence: true, match_score: 100, duration_delta: 0, script: "simplified" };
+  const group = { provider: "lrclib", token: "candidate", candidates: [candidate] };
   await page.route("**/api/library/1/lyrics/candidates", route => {
-    if (route.request().method() === "GET") return route.fulfill({ json: { query: "First track Artist", groups: [] } });
+    if (route.request().method() === "GET") return route.fulfill({ json: { query: "First track Artist", groups: searches ? [group] : [] } });
     expect(route.request().postDataJSON()).toEqual({ provider: "lrclib", query: "First track", refresh: false }); searches++;
-    return route.fulfill({ json: { provider: "lrclib", token: "candidate", candidates: [{ index: 0, provider: "lrclib", title: "First track", artist: "Artist", album: "Album", duration: 120, high_confidence: true, match_score: 100, duration_delta: 0, script: "simplified" }] } });
+    return route.fulfill({ json: group });
   });
   await page.route("**/api/library/1/lyrics/preview", route => route.fulfill({ json: { original: "[00:01.00]Online candidate" } }));
+  await page.route("**/api/library/1/lyrics", route => {
+    expect(route.request().method()).toBe("PUT");
+    expect(route.request().postDataJSON()).toEqual({ token: "candidate", index: 0, translation: false, romanization: false });
+    candidateSaved = true;
+    return route.fulfill({ json: ready(sources[0]) });
+  });
   await page.route("**/api/library/1/audition", route => route.fulfill({ json: { audio_url: "/fixture.wav", format: ".opus", size: 10 } }));
   let releaseSave!: () => void;
   const saving = new Promise<void>(resolve => { releaseSave = resolve; });
-  await page.route("**/api/library/1/lyrics/edit", async route => {
+  await page.route("**/api/library/4/lyrics/edit", async route => {
     if (route.request().method() === "GET") return route.fulfill({ json: { token: "manual-token", text } });
     expect(route.request().postDataJSON()).toEqual({ token: "manual-token", text: "[00:02.00]Pasted lyrics", delay_ms: 0 }); writes++;
     await saving; text = "[00:02.00]Pasted lyrics";
@@ -299,7 +315,7 @@ test("workbench finds lyric candidates and saves pasted LRC for the scoped playa
   await page.goto("/library?view=tracks&artist=Artist&album=Artist%2FAlbum&q=Third&mode=organize");
   await openWorkbench(page, "lyrics");
   const list = page.locator("#workbench-panel-lyrics .content-maintenance");
-  await expect(list.locator(".content-maintenance-list > li")).toHaveCount(1);
+  await expect(list.locator(".content-maintenance-list > li")).toHaveCount(2);
   await expect(list).toContainText("First track");
   await page.locator("#maintenance-search-1").click();
   const picker = page.locator("#maintenance-picker-1");
@@ -313,8 +329,16 @@ test("workbench finds lyric candidates and saves pasted LRC for the scoped playa
   await page.locator("#maintenance-workbench").screenshot({ path: "test-results/workbench-lyrics-search-desktop.png", animations: "disabled" });
   await picker.getByRole("button", { name: "Close lyrics selection", exact: true }).click();
   await expect(page.locator("#maintenance-search-1")).toBeFocused();
-  await page.locator("#maintenance-edit-1").click();
-  const editor = page.locator("#maintenance-lyrics-editor-1");
+  await page.locator("#maintenance-search-1").click();
+  await expect(picker.locator(".lyrics-preview pre")).toContainText("Online candidate");
+  try {
+    await picker.getByRole("button", { name: "Save selected lyrics", exact: true }).click();
+    await expect(list.locator("#maintenance-search-1")).toHaveCount(0);
+    await expect(list.locator("#maintenance-search-4")).toBeFocused();
+    await expect(list.locator("#maintenance-search-4")).toBeInViewport();
+  } finally { releaseRefresh(); }
+  await page.locator("#maintenance-edit-4").click();
+  const editor = page.locator("#maintenance-lyrics-editor-4");
   await editor.getByLabel("LRC text", { exact: true }).fill("[00:02.00]Pasted lyrics");
   await editor.getByRole("button", { name: "Save output lyrics", exact: true }).click();
   await expect.poll(() => writes).toBe(1);
@@ -326,9 +350,9 @@ test("workbench finds lyric candidates and saves pasted LRC for the scoped playa
   await expect(editor).toHaveCount(0);
   await expect(list).toContainText("Nothing needs attention in this scope.");
   await list.getByRole("button", { name: "All", exact: true }).click();
-  await expect(list.locator(".content-maintenance-list > li")).toHaveCount(1);
+  await expect(list.locator(".content-maintenance-list > li")).toHaveCount(2);
   await expect(list).toContainText("Available");
-  await expect(list.getByRole("button", { name: "Edit lyrics", exact: true })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Edit lyrics", exact: true })).toHaveCount(2);
   expect(searches).toBe(1); expect(writes).toBe(1);
 });
 

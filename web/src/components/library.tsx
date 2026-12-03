@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock3, Copy, Info, Disc3, Fingerprint, Grid2X2, ListMusic, MoreHorizontal, Tags, List, Play, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Trash2, Wrench, X } from "lucide-react";
 import { api } from "../api";
 import { useI18n, type MessageKey } from "../i18n";
-import type { Source } from "../types";
+import type { LyricsStatus, Source } from "../types";
 import type { LibraryGroup, LibraryPage } from "../library-data";
 import { Badge, Empty, Loading, ResourceWarning, useResource, type Notice } from "./resource";
 import { Button } from "./ui/button";
@@ -17,7 +17,7 @@ import { LibraryTools, type LibraryTool } from "./library-tools";
 import { PageHeading } from "./page-heading";
 import { InfoHint } from "./info-hint";
 import { SavedLibraryViews } from "./saved-library-views";
-import { LyricsPicker, LyricsSearchButton, LyricsTrack, lyricsMatchStates, type LyricsMatchState } from "./lyrics";
+import { LyricsPicker, LyricsSearchButton, LyricsTrack, lyricsMatchState, lyricsMatchStates, type LyricsMatchState } from "./lyrics";
 
 type Scope = { view: "artists" | "albums" | "tracks"; artist?: string; album?: string };
 type Density = "compact" | "standard" | "large";
@@ -170,7 +170,7 @@ export function Library({ notify }: { notify: Notice }) {
   request.set("offset", String(offset));
   const anchor = lyricsID ?? detailID ?? auditionID ?? coverID ?? tool?.sources?.[0]?.id;
   if (anchor) request.set("anchor", String(anchor));
-  const { data, error, retry, pending } = useResource<LibraryPage>(`/library/browse?${request}`, true, true);
+  const { data, error, retry, update, pending } = useResource<LibraryPage>(`/library/browse?${request}`, true, true);
   const busy = working || pending || selectionPending;
   const rows = data?.rows ?? [];
   const groups = data?.groups ?? [];
@@ -289,6 +289,7 @@ export function Library({ notify }: { notify: Notice }) {
   const safeOffset = data.offset;
   const shown = rows;
   const visibleGroups = groups;
+  const pageSize = showingTracks ? shown.length : visibleGroups.length;
   const pageIDs = showingTracks ? shown.map(source => source.id) : visibleGroups.flatMap(group => group.ids || []);
   const selectedArtifacts = chosen.filter(source => source.output);
   const expired = data.counts.expired;
@@ -382,12 +383,47 @@ export function Library({ notify }: { notify: Notice }) {
       if (lyrics) setLyricsID(next.id); else setDetailID(next.id);
     } catch (err) { if (stepRequest.current === version) notify(err as Error, true); }
   }
+  function saveLyrics(source: Source, lyrics: LyricsStatus, advance: boolean) {
+    const next = advance ? adjacent(source.id, 1, true) : undefined;
+    if (standalone) {
+      retry();
+      if (next) void step(next, true);
+      return;
+    }
+    const remove = lyricsFilter !== "all" && lyricsMatchState({ ...source, lyrics }) !== lyricsFilter;
+    update(page => {
+      const rows = page.rows.flatMap(row => {
+        if (row.id !== source.id || row.output !== lyrics.output) return [row];
+        return remove ? [] : [{ ...row, lyrics }];
+      });
+      const removed = page.rows.length - rows.length;
+      return { ...page, rows, total: page.total - removed, matched: page.matched - removed };
+    });
+    retry();
+    if (!remove && (adjacent(source.id, -1, true) || adjacent(source.id, 1, true))) {
+      if (next) void step(next, true);
+      return;
+    }
+    clearDetails();
+    if (next && rows.some(row => row.id === next && row.output_present && row.output)) {
+      setLyricsID(next);
+      return;
+    }
+    if (next) void step(next, true);
+    const index = rows.findIndex(row => row.id === source.id);
+    const neighbor = remove ? [...rows.slice(index + 1), ...rows.slice(0, index).reverse()].find(row => row.output_present && row.output) : source;
+    requestAnimationFrame(() => {
+      const target = (neighbor && document.getElementById(`track-lyrics-trigger-${neighbor.id}`)) || document.getElementById("library-empty-action");
+      (target || document.getElementById("library-title"))?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  }
   if (standalone) {
     const source = lyricsID ? pending ? known.get(lyricsID) : data.active?.id === lyricsID ? data.active : undefined : undefined;
     return <div className="lyrics-page">
       <PageHeading><div><h1>{t("lyrics.choose")}</h1><p>{source && `${source.title} · ${source.artist}${source.duration ? ` · ${t("lyrics.targetDuration", { seconds: source.duration })}` : ""}`}</p></div><Button asChild variant="ghost" size="sm"><a href={editorBusy ? undefined : pickerHref()} aria-disabled={editorBusy || undefined}><ArrowLeft size={16} />{t("lyrics.returnToLibrary")}</a></Button></PageHeading>
       <ResourceWarning error={error} retry={retry} />
-      {source?.output_present && source.output ? <LyricsPicker standalone key={`${source.id}:${source.output}`} onBusyChange={setEditorBusy} source={source} notify={notify} close={clearDetails} saved={retry} previous={adjacent(source.id, -1, true) ? () => step(adjacent(source.id, -1, true), true) : undefined} next={adjacent(source.id, 1, true) ? () => step(adjacent(source.id, 1, true), true) : undefined} /> : <Empty title={t("lyrics.trackUnavailable")}><Button asChild variant="outline"><a href={pickerHref()}>{t("lyrics.returnToLibrary")}</a></Button></Empty>}
+      {source?.output_present && source.output ? <LyricsPicker standalone key={`${source.id}:${source.output}`} onBusyChange={setEditorBusy} source={source} notify={notify} close={clearDetails} saved={(lyrics, advance) => saveLyrics(source, lyrics, advance)} previous={adjacent(source.id, -1, true) ? () => step(adjacent(source.id, -1, true), true) : undefined} next={adjacent(source.id, 1, true) ? () => step(adjacent(source.id, 1, true), true) : undefined} /> : <Empty title={t("lyrics.trackUnavailable")}><Button asChild variant="outline"><a href={pickerHref()}>{t("lyrics.returnToLibrary")}</a></Button></Empty>}
     </div>;
   }
   return <>
@@ -521,15 +557,15 @@ export function Library({ notify }: { notify: Notice }) {
             {editingCover && <ArtworkEditor key={source.id} source={source} saved={retry} close={() => setCoverID(undefined)} returnFocusID={coverTrigger} onBusyChange={setEditorBusy} />}
             {editingTags && tool && <LibraryTools tool="tags" scopeQuery={scopeParams.toString()} selected={tool.sources!} select={reviewTracks} notify={notify} close={() => setTool(undefined)} returnFocusID={tool.trigger} onBusyChange={setEditorBusy} />}
             {detailID === source.id && <InlineDetails className="track-details" id={`track-details-${source.id}`} returnFocusID={`track-title-${source.id}`} title={t("library.fileDetails")} subtitle={source.title || source.path} close={clearDetails} actions={<><Button variant="ghost" size="icon" aria-label={t("library.previousTrack")} title={t("library.previousTrack")} disabled={!adjacent(source.id, -1)} onClick={() => step(adjacent(source.id, -1))}><ChevronLeft size={17} /></Button><Button variant="ghost" size="icon" aria-label={t("library.nextTrack")} title={t("library.nextTrack")} disabled={!adjacent(source.id, 1)} onClick={() => step(adjacent(source.id, 1))}><ChevronRight size={17} /></Button></>}><div className="actions track-detail-actions"><Button size="sm" variant="outline" disabled={editorBusy || !source.output_present} onClick={() => openTool("tags", `track-title-${source.id}`, [source])}><Tags size={14} />{t("tags.open")}</Button><Button size="sm" variant="outline" disabled={editorBusy} onClick={() => openArtwork(source.id, `track-title-${source.id}`)}>{t("coverEdit.title")}</Button></div><TrackDetails source={source} notify={notify} /></InlineDetails>}
-            {lyricsID === source.id && <LyricsPicker onBusyChange={setEditorBusy} key={`${source.id}:${source.output}`} source={source} notify={notify} close={clearDetails} saved={retry} previous={adjacent(source.id, -1, true) ? () => step(adjacent(source.id, -1, true), true) : undefined} next={adjacent(source.id, 1, true) ? () => step(adjacent(source.id, 1, true), true) : undefined} />}
+            {lyricsID === source.id && <LyricsPicker onBusyChange={setEditorBusy} key={`${source.id}:${source.output}`} source={source} notify={notify} close={clearDetails} saved={(lyrics, advance) => saveLyrics(source, lyrics, advance)} previous={adjacent(source.id, -1, true) ? () => step(adjacent(source.id, -1, true), true) : undefined} next={adjacent(source.id, 1, true) ? () => step(adjacent(source.id, 1, true), true) : undefined} />}
             {auditionID === source.id && source.output_present && source.output && <ArtifactAudition key={`${source.id}:${source.output}:${auditionEditing}`} source={source} close={clearDetails} editLyrics={auditionEditing} onBusyChange={setEditorBusy} />}
           </td></tr>}</Fragment>;
         })}</tbody></table></div>}
-        <div className="pagination"><span>{t(showingTracks ? "library.pagination" : "library.groupPagination", { start: safeOffset + 1, end: Math.min(safeOffset + 50, count), total: count })}</span>
+        <div className="pagination">{pageSize > 0 && <span>{t(showingTracks ? "library.pagination" : "library.groupPagination", { start: safeOffset + 1, end: safeOffset + pageSize, total: count })}</span>}
           <Button variant="ghost" size="icon" aria-label={t("library.previous")} title={t("library.previous")} disabled={editorBusy || pending || safeOffset === 0} onClick={() => changePage(Math.max(0, safeOffset - 50))}><ChevronLeft size={16} /></Button>
           <Button variant="ghost" size="icon" aria-label={t("library.next")} title={t("library.next")} disabled={editorBusy || pending || safeOffset + 50 >= count} onClick={() => changePage(safeOffset + 50)}><ChevronRight size={16} /></Button>
         </div>
-      </> : <Empty title={data.counts.tracks ? t("library.noMatch") : t("library.empty")}>{data.counts.tracks ? <Button variant="outline" onClick={() => { clearDetails(); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0); }}>{t("library.clearFilters")}</Button> : <Button asChild variant="outline"><a href="/settings?section=library">{t("overview.openSettings")}</a></Button>}</Empty>}
+      </> : <Empty title={data.counts.tracks ? t("library.noMatch") : t("library.empty")}>{data.counts.tracks ? <Button id="library-empty-action" variant="outline" onClick={() => { clearDetails(); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0); }}>{t("library.clearFilters")}</Button> : <Button asChild variant="outline"><a href="/settings?section=library">{t("overview.openSettings")}</a></Button>}</Empty>}
     </section>
   </>;
 }

@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { ChevronLeft, ChevronRight, ImagePlus, PencilLine, Search } from "lucide-react";
 import { useI18n } from "../i18n";
-import type { Source } from "../types";
+import type { LyricsStatus, Source } from "../types";
 import { ArtworkEditor } from "./artwork-editor";
 import { InlineDetails } from "./inline-details";
 import { LyricsEditor } from "./lyrics-editor";
@@ -11,7 +11,7 @@ import type { Notice } from "./resource";
 import { InfoHint } from "./info-hint";
 
 export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChange, busy, openEditor }: {
-  kind: "lyrics" | "covers"; sources: Source[]; notify: Notice; refresh: () => void;
+  kind: "lyrics" | "covers"; sources: Source[]; notify: Notice; refresh: (saved?: { id: number; lyrics: LyricsStatus }) => void;
   onBusyChange: (busy: boolean) => void; busy: boolean; openEditor: () => void;
 }) {
   const { t, number } = useI18n();
@@ -35,14 +35,22 @@ export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChang
     if (busy) return;
     openEditor(); setEditor({ source, action, trigger });
   }
-  function close() {
+  function close(trigger = editor?.trigger, reveal = false) {
     if (busy) return;
-    const trigger = editor?.trigger;
     setEditor(undefined);
     requestAnimationFrame(() => {
       const target = trigger ? document.getElementById(trigger) : null;
-      (target?.getClientRects().length ? target : document.getElementById(`maintenance-${kind}-heading`))?.focus({ preventScroll: true });
+      if (target?.getClientRects().length) {
+        target.focus({ preventScroll: true });
+        if (reveal) target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } else document.getElementById(`maintenance-${kind}-heading`)?.focus({ preventScroll: true });
     });
+  }
+  function saveLyrics(source: Source, lyrics: LyricsStatus) {
+    const index = matching.findIndex(item => item.id === source.id);
+    const neighbor = all ? source : matching[index + 1] ?? matching[index - 1];
+    refresh({ id: source.id, lyrics });
+    close(neighbor ? `maintenance-search-${neighbor.id}` : "", !!neighbor);
   }
   return <section className="content-maintenance" aria-labelledby={`maintenance-${kind}-heading`}>
     <div className="section-heading"><h3 id={`maintenance-${kind}-heading`} tabIndex={-1}>{t(kind === "lyrics" ? "workbench.lyricsList" : "workbench.coversList")}</h3><InfoHint>{t(kind === "lyrics" ? "workbench.lyricsHint" : "workbench.coversHint")}</InfoHint></div>
@@ -62,7 +70,7 @@ export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChang
           <Button id={editID} aria-describedby={`maintenance-identity-${kind}-${source.id}`} size="sm" variant="ghost" disabled={busy} aria-expanded={editing && editor.action === "edit"} aria-controls={editing && editor.action === "edit" ? `maintenance-lyrics-editor-${source.id}` : undefined} onClick={() => open(source, "edit", editID)}><PencilLine size={14} />{t(source.lyrics?.state === "ready" ? "lyricsEdit.open" : "workbench.addLyrics")}</Button>
         </> : <Button id={coverID} aria-describedby={`maintenance-identity-${kind}-${source.id}`} size="sm" variant="outline" disabled={busy} aria-expanded={editing} aria-controls={editing ? `maintenance-artwork-${source.id}` : undefined} onClick={() => open(source, "cover", coverID)}><ImagePlus size={14} />{t(source.artwork_url ? "workbench.changeCover" : "workbench.addCover")}</Button>}</div>
       </div>{editing && editor && <Fragment key={`${source.id}:${editor.action}`}>
-        {editor.action === "search" && <LyricsPicker panelID={`maintenance-picker-${source.id}`} returnFocusID={editor.trigger} source={editor.source} notify={notify} close={close} saved={refresh} onBusyChange={onBusyChange} />}
+        {editor.action === "search" && <LyricsPicker panelID={`maintenance-picker-${source.id}`} returnFocusID={editor.trigger} source={editor.source} notify={notify} close={close} saved={lyrics => saveLyrics(source, lyrics)} onBusyChange={onBusyChange} />}
         {editor.action === "edit" && <InlineDetails id={`maintenance-lyrics-editor-${source.id}`} title={t("workbench.manualLyrics")} subtitle={source.title || source.path} returnFocusID={editor.trigger} close={close} busy={busy} actions={<InfoHint>{t("lyricsEdit.hint")}</InfoHint>}><LyricsEditor embedded id={source.id} position={0} audition={() => {}} canAudition={false} preview={() => {}} onBusyChange={onBusyChange} close={close} saved={() => { refresh(); notify("lyrics.saved"); close(); }} /></InlineDetails>}
         {editor.action === "cover" && <ArtworkEditor panelID={`maintenance-artwork-${source.id}`} source={editor.source} saved={refresh} close={close} returnFocusID={editor.trigger} onBusyChange={onBusyChange} />}
       </Fragment>}</li>;

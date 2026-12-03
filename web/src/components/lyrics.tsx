@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, ExternalLink, FileMusic, Info, Languages, Music2, Search, Settings2, Square, Play } from "lucide-react";
 import { api } from "../api";
 import { useI18n, type MessageKey } from "../i18n";
-import type { LyricsProvider, Source } from "../types";
+import type { LyricsProvider, LyricsStatus, Source } from "../types";
 import type { LyricsInventory } from "../library-data";
 import { Loading, ResourceWarning, useResource, type Notice } from "./resource";
 import { Button } from "./ui/button";
@@ -191,7 +191,7 @@ function candidateDuration(value: number) {
   return seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "—";
 }
 
-export function LyricsPicker({ source, notify, close, saved, previous, next, onBusyChange, standalone = false, returnFocusID = `track-lyrics-trigger-${source.id}`, panelID = `track-lyrics-${source.id}` }: { source: Source; notify: Notice; close: () => void; saved: () => void; previous?: () => void; next?: () => void; onBusyChange: (busy: boolean) => void; standalone?: boolean; returnFocusID?: string; panelID?: string }) {
+export function LyricsPicker({ source, notify, close, saved, previous, next, onBusyChange, standalone = false, returnFocusID = `track-lyrics-trigger-${source.id}`, panelID = `track-lyrics-${source.id}` }: { source: Source; notify: Notice; close: () => void; saved: (lyrics: LyricsStatus, advance: boolean) => void; previous?: () => void; next?: () => void; onBusyChange: (busy: boolean) => void; standalone?: boolean; returnFocusID?: string; panelID?: string }) {
   const { t, errorMessage, locale } = useI18n();
   const options = useResource<LyricsResponse>("/lyrics");
   const providers = useMemo(() => options.data?.options.providers ?? [...defaultOnlineProviders], [options.data?.options.providers]);
@@ -292,15 +292,11 @@ export function LyricsPicker({ source, notify, close, saved, previous, next, onB
     if (!selected || !preview) return;
     setPreviewError(""); setSaving(true); onBusyChange(true);
     try {
-      await api(base, "PUT", { token: selected.token, index: selected.candidate.index, translation, romanization });
+      const lyrics = await api<LyricsStatus>(base, "PUT", { token: selected.token, index: selected.candidate.index, translation, romanization });
       // Every old choice captured the LRC before this write. New selections
       // need a fresh search/target instead of presenting stale save tokens.
       searchController.current?.abort(); setGroups([]);
-      notify("lyrics.saved"); saved(); setSavedSelection(true);
-      if (advance && next) next(); else if (!standalone && !previous && !next) {
-        close();
-        requestAnimationFrame(() => (document.getElementById(returnFocusID) || document.getElementById("library-title"))?.focus());
-      }
+      notify("lyrics.saved"); setSavedSelection(true); saved(lyrics, advance);
     } catch (err) { setPreviewError((err as Error).message); }
     finally { setSaving(false); onBusyChange(false); }
   }

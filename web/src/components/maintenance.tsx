@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AudioLines, ClipboardList, FileMusic, FolderSync, HardDrive, History, Image, Loader2, Play, RefreshCw, ScanSearch, Square, X } from "lucide-react";
 import { api } from "../api";
 import { useI18n } from "../i18n";
-import type { Encoding, LoudnessReport, Source } from "../types";
+import type { Encoding, LoudnessReport, LyricsStatus, Source } from "../types";
 import { Button } from "./ui/button";
 import { Loading, ResourceWarning, useResource, type Notice } from "./resource";
 import { OperationLog, QualityReview, StorageHealth } from "./maintenance-review";
@@ -100,12 +100,16 @@ function WorkbenchContent({ scopeQuery, scope, inventory, selected, select, noti
   const resource = useResource<Source[]>(`/library/scope?${scopeQuery}`, true, true);
   if (!resource.data) return <Loading error={resource.error} retry={resource.retry} />;
   const sources = resource.data;
+  function refreshLyrics(saved?: { id: number; lyrics: LyricsStatus }) {
+    if (saved) resource.update(current => current.map(source => source.id === saved.id && source.output === saved.lyrics.output ? { ...source, lyrics: saved.lyrics } : source));
+    resource.retry();
+  }
   function panel(name: WorkbenchView, children: ReactNode) {
     return <div key={name} id={`workbench-panel-${name}`} className="workbench-panel" hidden={view !== name}>{views.has(name) && children}</div>;
   }
   return <div className="workbench-content">
     <ResourceWarning error={resource.error} retry={resource.retry} />
-    {panel("lyrics", <><LyricsMaintenance inventory={inventory} scopeQuery={scopeQuery} scope={scope} notify={notify} /><ContentMaintenance kind="lyrics" sources={sources} notify={notify} refresh={resource.retry} busy={busy} onBusyChange={onBusyChange} openEditor={openEditor} /></>)}
+    {panel("lyrics", <><LyricsMaintenance inventory={inventory} scopeQuery={scopeQuery} scope={scope} notify={notify} /><ContentMaintenance kind="lyrics" sources={sources} notify={notify} refresh={refreshLyrics} busy={busy} onBusyChange={onBusyChange} openEditor={openEditor} /></>)}
     {panel("covers", <ContentMaintenance kind="covers" sources={sources} notify={notify} refresh={resource.retry} busy={busy} onBusyChange={onBusyChange} openEditor={openEditor} />)}
     {panel("issues", <QualityReview sources={sources} select={select} notify={notify} onBusyChange={onBusyChange} />)}
     {panel("loudness", <LoudnessMaintenance selected={selected} sources={sources} notify={notify} />)}

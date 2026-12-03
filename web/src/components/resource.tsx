@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Activity, Disc3, Loader2, RefreshCw } from "lucide-react";
 import { api, cachedResource } from "../api";
 import { useI18n, type MessageKey, type Params } from "../i18n";
@@ -13,6 +13,8 @@ export function useResource<T>(path: string, poll: boolean | number = false, kee
   });
   const [failure, setFailure] = useState<{ path: string; message: string }>();
   const [revision, setRevision] = useState(0);
+  // A retry supersedes in-flight reads before React restarts the effect.
+  const requestedRevision = useRef(0);
   useEffect(() => {
     let alive = true;
     let loading = false;
@@ -22,14 +24,14 @@ export function useResource<T>(path: string, poll: boolean | number = false, kee
     const controller = new AbortController();
     const interval = typeof poll === "number" ? poll : 5000;
     const load = async () => {
-      if (loading || !alive || document.visibilityState === "hidden") return;
+      if (loading || !alive || revision !== requestedRevision.current || document.visibilityState === "hidden") return;
       clearTimeout(timer);
       loading = true;
       try {
         const data = await api<T>(path, "GET", undefined, controller.signal);
-        if (alive) { loaded = true; setResult(old => old?.path === path && old.data === data ? old : { path, data }); setFailure(undefined); failures = 0; }
+        if (alive && revision === requestedRevision.current) { loaded = true; setResult(old => old?.path === path && old.data === data ? old : { path, data }); setFailure(undefined); failures = 0; }
       } catch (err) {
-        if (alive && !controller.signal.aborted) {
+        if (alive && revision === requestedRevision.current && !controller.signal.aborted) {
           failures++;
           setFailure({ path, message: (err as Error).message });
         }
@@ -45,8 +47,9 @@ export function useResource<T>(path: string, poll: boolean | number = false, kee
     window.addEventListener("session-updated", session);
     return () => { alive = false; clearTimeout(timer); controller.abort(); document.removeEventListener("visibilitychange", visible); window.removeEventListener("session-updated", session); };
   }, [path, poll, revision]);
-  return { data: result && (result.path === path || keepPrevious) ? result.data : undefined, pending: result?.path !== path, error: failure?.path === path ? failure.message : "", retry: () => setRevision(value => value + 1),
-    update: (change: (data: T) => T) => setResult(old => old?.path === path ? { path, data: change(old.data) } : old) };
+  const displayed = result && (result.path === path || keepPrevious) ? result : undefined;
+  return { data: displayed?.data, pending: result?.path !== path, error: failure?.path === path ? failure.message : "", retry: () => setRevision(++requestedRevision.current),
+    update: (change: (data: T) => T) => setResult(old => old && (old.path === path || old.path === displayed?.path) ? { ...old, data: change(old.data) } : old) };
 }
 
 export function ResourceWarning({ error, retry }: { error: string; retry: () => void }) {

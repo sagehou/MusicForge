@@ -164,31 +164,59 @@ test("aligned records keep the filtered list and restore keyboard focus after in
 
 test("cached lyric review saves and advances in the same inline region without repeating provider searches", async ({ page }) => {
   await setup(page);
-  let searches = 0, saves = 0;
-  await routeLibrary(page, route => route.fulfill({ json: tracks.map(source => saves && source.id === 1 ? { ...source, lyrics: { ...source.lyrics, state: "ready" } } : source) }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const saved = new Map<number, Source["lyrics"]>();
+  let searches = 0;
+  let releaseRefresh!: () => void;
+  const heldRefresh = new Promise<void>(resolve => { releaseRefresh = resolve; });
+  await routeLibrary(page, async route => {
+    if (saved.size === 1 && new URL(route.request().url()).pathname === "/api/library/browse") await heldRefresh;
+    return route.fulfill({ json: tracks.map(source => ({ ...source, lyrics: saved.get(source.id) ?? source.lyrics })) });
+  });
   await page.route("**/api/library/*/lyrics/candidates", route => {
     if (route.request().method() !== "GET") searches++;
     const id = Number(new URL(route.request().url()).pathname.split("/")[3]);
     return route.fulfill({ json: { query: `Song ${id}`, groups: [{ provider: "lrclib", token: `cache-${id}`, cached: true, searched: 1800000000, candidates: [{ index: 0, provider: "lrclib", title: `Song ${id}`, artist: "River Ensemble", album: "Night Studies", duration: 201, high_confidence: true, match_score: 100, duration_delta: 0, script: "simplified" }] }] } });
   });
   await page.route("**/api/library/*/lyrics/preview", route => route.fulfill({ json: { original: "[00:01.00]海岸与夜晚", script: "simplified" } }));
-  await page.route("**/api/library/*/lyrics", route => { saves++; return route.fulfill({ json: {} }); });
+  await page.route("**/api/library/*/lyrics", route => {
+    const id = Number(new URL(route.request().url()).pathname.split("/")[3]);
+    const lyrics = { ...tracks[id - 1].lyrics!, state: "ready" as const, checked: 2 };
+    saved.set(id, lyrics);
+    return route.fulfill({ json: lyrics });
+  });
   await page.goto("/library?view=tracks&lyrics=needs_review");
-  await page.locator(".track-table tbody > tr").first().getByRole("button", { name: "Choose lyrics", exact: true }).click();
+  await page.locator("#track-lyrics-trigger-20").click();
   const picker = page.getByRole("region", { name: "Choose lyrics", exact: true });
   await expect(picker.getByRole("radio")).toBeChecked();
   await expect(picker.locator(".lyrics-preview pre")).toContainText("海岸与夜晚");
+  const save = picker.getByRole("button", { name: "Save selected lyrics", exact: true });
+  await save.scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => window.scrollY);
+  const next = page.locator("#track-lyrics-trigger-21");
+  try {
+    await save.click();
+    await expect(page.locator("#track-lyrics-trigger-20")).toHaveCount(0);
+    await expect(picker).toHaveCount(0);
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(scroll - 450);
+  } finally { releaseRefresh(); }
+
+  await next.click();
+  await expect(picker.locator(".lyrics-preview pre")).toContainText("海岸与夜晚");
   await picker.getByRole("button", { name: "Save and next", exact: true }).click();
-  await expect(picker.locator(".detail-heading")).toContainText("Song 02");
+  await expect(picker.locator(".detail-heading")).toContainText("Song 22");
+  await expect(next).toHaveCount(0);
   await picker.locator(".lyrics-guidance > summary").click();
-    await expect(picker.getByText("Recent search", { exact: false })).toBeVisible();
+  await expect(picker.getByText("Recent search", { exact: false })).toBeVisible();
   await picker.locator(".lyrics-guidance > summary").click();
   await expect(picker.getByRole("radio")).toBeChecked();
   await expect(picker.locator(".lyrics-preview pre")).toContainText("海岸与夜晚");
-  expect(saves).toBe(1);
+  expect([...saved.keys()]).toEqual([20, 21]);
   expect(searches).toBe(0);
   await picker.getByRole("button", { name: "Previous track", exact: true }).click();
-  await expect(picker.locator(".detail-heading")).toContainText("Song 01");
+  await expect(picker.locator(".detail-heading")).toContainText("Song 21");
   expect(searches).toBe(0);
   await expect(picker.getByRole("radio")).toBeChecked();
   await expect(picker.locator(".lyrics-preview pre")).toContainText("海岸与夜晚");
@@ -422,7 +450,7 @@ test("saving inline lyrics protects the editor and preserves its review order ac
     saving = true;
     await heldSave;
     ready.add(50);
-    await route.fulfill({ json: {} });
+    await route.fulfill({ json: { ...library[49].lyrics, state: "ready", output: library[49].output, checked: 2 } });
   });
   await page.goto("/library?view=tracks&lyrics=needs_review");
   await page.locator(".track-row").filter({ has: page.getByRole("button", { name: "View details for Song 50", exact: true }) }).getByRole("button", { name: "Choose lyrics", exact: true }).click();

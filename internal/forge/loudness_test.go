@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -175,5 +176,28 @@ func TestLoudnessScheduleWaitCanBeStopped(t *testing.T) {
 	defer a.loudnessMu.Unlock()
 	if a.loudnessReport.State != "stopped" || a.loudnessBusy.Load() {
 		t.Fatal(a.loudnessReport)
+	}
+}
+
+func TestOutputGainTargetsWaitForCompleteConvertedAlbums(t *testing.T) {
+	filled := &outputGain{Track: "-6.00 dB", Album: "-5.00 dB"}
+	source := func(id int64, rel string, built bool, gain *outputGain) Source {
+		s := Source{ID: id, Rel: rel, Hash: "same", BuiltHash: "same", Output: "out.opus", OutputPresent: true, OutputGain: gain}
+		if !built {
+			s.BuiltHash = "previous"
+		}
+		return s
+	}
+	list := []Source{
+		source(1, "New/Album/01.flac", true, nil),
+		source(2, "New/Album/02.flac", true, nil),
+		source(3, "Complete/Album/01.flac", true, filled),
+		source(4, "Partial/Album/01.flac", true, nil),
+		source(5, "Partial/Album/02.flac", false, nil),
+		source(6, "Untouched/Album/01.flac", true, nil),
+	}
+	reached := map[int64]bool{2: true, 3: true, 5: true}
+	if got := outputGainTargets(list, reached); !slices.Equal(got, []int64{1, 2}) {
+		t.Fatalf("only completed converted albums with missing tags should fill, got %v", got)
 	}
 }

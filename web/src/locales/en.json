@@ -871,7 +871,7 @@
   "quality.covers": "No indexed cover",
   "quality.caution": "Tracks shorter than 10 seconds or longer than 60 minutes are flagged. Review numbering and duplicates manually.",
   "gain.title": "Fill missing loudness tags",
-  "gain.hint": "Fill missing ReplayGain / R128 tags for consistent playback volume. Existing values are kept without re-encoding.",
+  "gain.hint": "Fill missing ReplayGain / R128 tags for consistent playback volume. Existing values are kept without re-encoding. Albums completed by a conversion fill automatically.",
   "gain.coverage": "{done} / {total} outputs have verified loudness tags",
   "gain.fill": "Fill current scope",
   "gain.selected": "Fill selected outputs",

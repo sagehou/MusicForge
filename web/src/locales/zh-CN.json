@@ -826,7 +826,7 @@
   "quality.covers": "索引中缺少封面",
   "quality.caution": "时长少于 10 秒或超过 60 分钟的歌曲会提示检查。编号与重复项请人工核对。",
   "gain.title": "补全响度标签",
-  "gain.hint": "补齐 ReplayGain／R128 响度标签，平衡播放音量。保留已有数值，无需重新编码。",
+  "gain.hint": "补齐 ReplayGain／R128 响度标签，平衡播放音量。保留已有数值，无需重新编码。转换完成的新专辑会自动补全。",
   "gain.coverage": "已有 {done} / {total} 份输出完成响度标签检查",
   "gain.fill": "补全当前范围",
   "gain.selected": "补全所选输出",

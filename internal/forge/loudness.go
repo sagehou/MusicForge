@@ -24,12 +24,19 @@ import (
 )
 
 type loudnessState struct {
-	loudnessMu     sync.Mutex
-	loudnessWG     sync.WaitGroup
-	loudnessCancel context.CancelFunc
-	loudnessReport *loudnessReport
-	loudnessBusy   atomic.Bool
+	loudnessMu      sync.Mutex
+	loudnessWG      sync.WaitGroup
+	loudnessCancel  context.CancelFunc
+	loudnessReport  *loudnessReport
+	loudnessBusy    atomic.Bool
+	loudnessPending map[int64]bool
+	loudnessNext    time.Time
 }
+
+var (
+	errLibraryDisabled       = errors.New("library is disabled")
+	errOutputMaintenanceBusy = errors.New("Another output maintenance operation is running")
+)
 
 type loudnessReport struct {
 	State         string `json:"state"`
@@ -587,33 +594,28 @@ func (a *App) saveLoudnessReport() {
 	}
 }
 
-func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
-	var body selection
-	if !decode(w, r, &body) {
-		return
-	}
-	s, err := a.settingsContext(r.Context())
+// beginOutputGain starts the shared output-gain batch for the selection and
+// reports whether work started, so callers can answer without waiting.
+func (a *App) beginOutputGain(ctx context.Context, all bool, ids []int64) (loudnessReport, bool, error) {
+	s, err := a.settingsContext(ctx)
 	if err != nil {
-		apiError(w, 500, err)
-		return
+		return loudnessReport{}, false, err
 	}
 	if !s.Enabled {
-		apiError(w, 409, errors.New("library is disabled"))
-		return
+		return loudnessReport{}, false, errLibraryDisabled
 	}
-	list, err := a.sourcesWithStatusContext(r.Context())
+	list, err := a.sourcesWithStatusContext(ctx)
 	if err != nil {
-		apiError(w, 500, err)
-		return
+		return loudnessReport{}, false, err
 	}
 	selected := map[int64]bool{}
-	for _, id := range body.IDs {
+	for _, id := range ids {
 		selected[id] = true
 	}
 	wanted := map[string]bool{}
 	count, skipped := 0, 0
 	for _, source := range list {
-		if (!body.All && !selected[source.ID]) || !source.OutputPresent || source.Output == "" {
+		if (!all && !selected[source.ID]) || !source.OutputPresent || source.Output == "" {
 			continue
 		}
 		if source.OutputGain != nil && source.OutputGain.Track != "" && source.OutputGain.Album != "" {
@@ -648,8 +650,7 @@ func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
 	if repairing || a.loudnessBusy.Load() || a.toolBusy.Load() || a.ioContext.Err() != nil {
 		a.loudnessMu.Unlock()
 		a.jobsMu.Unlock()
-		apiError(w, 409, errors.New("Another output maintenance operation is running"))
-		return
+		return loudnessReport{}, false, errOutputMaintenanceBusy
 	}
 	report := &loudnessReport{State: "running", Total: count, Skipped: skipped}
 	if count == 0 {
@@ -657,13 +658,13 @@ func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
 	}
 	a.loudnessReport = report
 	a.saveLoudnessReport()
+	initial := *report
 	if count == 0 {
 		a.loudnessMu.Unlock()
 		a.jobsMu.Unlock()
-		respond(w, 200, report)
-		return
+		return initial, false, nil
 	}
-	ctx, cancel := context.WithCancel(a.ioContext)
+	runCtx, cancel := context.WithCancel(a.ioContext)
 	a.loudnessCancel = cancel
 	a.loudnessBusy.Store(true)
 	a.loudnessWG.Add(1)
@@ -678,14 +679,14 @@ func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
 		}
 		sort.Strings(keys)
 		for _, key := range keys {
-			if ctx.Err() != nil {
+			if runCtx.Err() != nil {
 				break
 			}
-			capacityErr := a.waitOutputMaintenanceCapacity(ctx, "loudness")
+			capacityErr := a.waitOutputMaintenanceCapacity(runCtx, "loudness")
 			var tracks []measuredOutput
 			var album loudnessMeasurement
 			if capacityErr == nil {
-				tracks, album, capacityErr = a.analyzeAlbum(ctx, groups[key])
+				tracks, album, capacityErr = a.analyzeAlbum(runCtx, groups[key])
 			}
 			// Reuse any consistent existing album gain for its codec. Missing tags
 			// join that album's manual choice; conflicting choices require review.
@@ -703,12 +704,12 @@ func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if capacityErr != nil {
-				if ctx.Err() != nil {
+				if runCtx.Err() != nil {
 					break
 				}
 				a.loudnessMu.Lock()
 				for _, source := range groups[key] {
-					if (body.All || selected[source.ID]) && (source.OutputGain == nil || source.OutputGain.Track == "" || source.OutputGain.Album == "") {
+					if (all || selected[source.ID]) && (source.OutputGain == nil || source.OutputGain.Track == "" || source.OutputGain.Album == "") {
 						a.loudnessReport.Processed++
 						a.loudnessReport.Failed++
 					}
@@ -719,10 +720,10 @@ func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			for _, track := range tracks {
-				if ctx.Err() != nil {
+				if runCtx.Err() != nil {
 					break
 				}
-				if !body.All && !selected[track.Source.ID] {
+				if !all && !selected[track.Source.ID] {
 					continue
 				}
 				original := Source{}
@@ -744,8 +745,8 @@ func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
 						tags[name] = value
 					}
 				}
-				updated, err := a.writeOutputGain(ctx, track, tags)
-				if err != nil && ctx.Err() != nil {
+				updated, err := a.writeOutputGain(runCtx, track, tags)
+				if err != nil && runCtx.Err() != nil {
 					break
 				}
 				a.loudnessMu.Lock()
@@ -764,7 +765,7 @@ func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
 		}
 		a.loudnessMu.Lock()
 		a.loudnessReport.State, a.loudnessReport.Current = "complete", ""
-		if ctx.Err() != nil {
+		if runCtx.Err() != nil {
 			a.loudnessReport.State = "stopped"
 		}
 		a.saveLoudnessReport()
@@ -772,6 +773,27 @@ func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
 		a.loudnessCancel = nil
 		a.loudnessMu.Unlock()
 	}()
+	return initial, true, nil
+}
+
+func (a *App) startLoudness(w http.ResponseWriter, r *http.Request) {
+	var body selection
+	if !decode(w, r, &body) {
+		return
+	}
+	report, started, err := a.beginOutputGain(r.Context(), body.All, body.IDs)
+	if err != nil {
+		if errors.Is(err, errLibraryDisabled) || errors.Is(err, errOutputMaintenanceBusy) {
+			apiError(w, 409, err)
+		} else {
+			apiError(w, 500, err)
+		}
+		return
+	}
+	if !started {
+		respond(w, 200, report)
+		return
+	}
 	respond(w, 202, map[string]bool{"started": true})
 }
 
@@ -782,4 +804,99 @@ func (a *App) stopLoudness(w http.ResponseWriter, r *http.Request) {
 		a.loudnessCancel()
 	}
 	respond(w, 200, map[string]bool{"ok": true})
+}
+
+// outputGainTargets returns the albums reached by a completed conversion that
+// still miss loudness tags. Partial albums wait for their remaining outputs:
+// an album gain measured before every track exists would be treated as a
+// final choice and never corrected.
+func outputGainTargets(list []Source, reached map[int64]bool) []int64 {
+	type album struct {
+		ids                    []int64
+		built, missing, queued bool
+	}
+	albums := map[string]*album{}
+	for _, source := range list {
+		key := albumKey(source.Rel)
+		state := albums[key]
+		if state == nil {
+			state = &album{built: true}
+			albums[key] = state
+		}
+		state.ids = append(state.ids, source.ID)
+		if source.Output == "" || !source.OutputPresent || source.Hash != source.BuiltHash {
+			state.built = false
+		}
+		if source.OutputGain == nil || source.OutputGain.Track == "" || source.OutputGain.Album == "" {
+			state.missing = true
+		}
+		if reached[source.ID] {
+			state.queued = true
+		}
+	}
+	var ids []int64
+	for _, state := range albums {
+		if state.queued && state.built && state.missing {
+			ids = append(ids, state.ids...)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids
+}
+
+func (a *App) queueOutputGain(ids ...int64) {
+	a.loudnessMu.Lock()
+	if a.loudnessPending == nil {
+		a.loudnessPending = map[int64]bool{}
+	}
+	for _, id := range ids {
+		a.loudnessPending[id] = true
+	}
+	a.loudnessMu.Unlock()
+}
+
+// scheduleOutputGain fills albums that a completed conversion made ready.
+// Manual batches and explicit stops own the shared run; this only starts work.
+func (a *App) scheduleOutputGain(ctx context.Context) {
+	a.loudnessMu.Lock()
+	if len(a.loudnessPending) == 0 || a.loudnessBusy.Load() || time.Now().Before(a.loudnessNext) {
+		a.loudnessMu.Unlock()
+		return
+	}
+	// Conversions finish in bursts; one check per album is enough.
+	a.loudnessNext = time.Now().Add(30 * time.Second)
+	reached := a.loudnessPending
+	a.loudnessPending = map[int64]bool{}
+	a.loudnessMu.Unlock()
+	// Fill after the library settles, so a bulk import is not measured twice.
+	var active int
+	if err := a.reads.QueryRow("SELECT count(*) FROM jobs WHERE state IN ('pending','running') AND kind IN ('scan','convert','move')").Scan(&active); err != nil || active > 0 {
+		for id := range reached {
+			a.queueOutputGain(id)
+		}
+		return
+	}
+	list, err := a.sourcesWithStatusContext(ctx)
+	if err != nil {
+		a.logger.Error("automatic output gain check failed", "error", err)
+		for id := range reached {
+			a.queueOutputGain(id)
+		}
+		return
+	}
+	ids := outputGainTargets(list, reached)
+	if len(ids) == 0 {
+		return
+	}
+	if _, started, err := a.beginOutputGain(ctx, false, ids); err != nil {
+		if errors.Is(err, errOutputMaintenanceBusy) {
+			for id := range reached {
+				a.queueOutputGain(id)
+			}
+		} else if !errors.Is(err, errLibraryDisabled) {
+			a.logger.Error("automatic output gain fill failed", "error", err)
+		}
+	} else if started {
+		a.logger.Info("output gain fill started", "sources", len(ids))
+	}
 }

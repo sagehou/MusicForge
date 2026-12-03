@@ -258,6 +258,7 @@ func (a *App) scheduler(ctx context.Context) {
 				a.logger.Error("scan scheduling failed", "error", err)
 			}
 			a.scheduleLyrics(s)
+			a.scheduleOutputGain(ctx)
 			a.notificationTick(ctx, s)
 			var dirty, active int
 			var latest int64
@@ -365,6 +366,14 @@ func (a *App) worker(ctx context.Context, conversion bool, slot int) {
 			state, attempts, message = actual.State, actual.Attempts, actual.Log
 		}
 		a.logJobFinished(j, state, attempts, message, err)
+		// A finished conversion may have completed an album; let the scheduler
+		// fill its missing loudness tags once every track is built.
+		if state == "success" && j.Kind == "convert" {
+			var request BuildRequest
+			if json.Unmarshal(j.Args, &request) == nil && request.ID > 0 {
+				a.queueOutputGain(request.ID)
+			}
+		}
 	}
 }
 

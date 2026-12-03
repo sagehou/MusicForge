@@ -1138,6 +1138,7 @@
   "lyrics.reason.threshold": "低于已保存的自动匹配门槛 {score}。",
   "error.libraryFilters": "音乐库筛选条件或页码无效",
   "error.librarySelectionLimit": "每次最多选择 10000 首歌曲",
+  "error.libraryBusy": "媒体库正在扫描、转换或修复，请等当前任务结束后重试",
   "error.libraryIDs": "音乐库记录编号必须为正数",
   "error.libraryRefresh": "刷新时音乐库发生了变化，请重试",
   "error.libraryTrackGone": "这首歌已不在音乐库中",

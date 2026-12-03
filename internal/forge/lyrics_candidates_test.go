@@ -3,6 +3,7 @@ package forge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -270,5 +271,20 @@ func TestLyricsCandidatesRejectStaleTargetsAndClientContent(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestBusyLibraryDefersLyricsCapture(t *testing.T) {
+	// captureLyricsTarget only inspects the files lock before returning here.
+	a := &App{}
+	a.files.Lock()
+	defer a.files.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	_, err := a.captureLyricsTarget(ctx, 1)
+	var waiting *deferred
+	if !errors.As(err, &waiting) || waiting.seconds != 2 ||
+		waiting.reason != "Library is busy with a scan, conversion or repair; retry when it finishes" {
+		t.Fatalf("a held library lock must defer the request, got %v", err)
 	}
 }

@@ -31,6 +31,11 @@ type lyricsTarget struct {
 
 func (a *App) captureLyricsTarget(ctx context.Context, id int64, outputOnly ...bool) (target lyricsTarget, err error) {
 	if err = a.lockFiles(ctx); err != nil {
+		// A request that ran out of time waiting for a scan or conversion should
+		// say the library is busy and retryable, not report a bare timeout.
+		if errors.Is(err, context.DeadlineExceeded) {
+			err = later("Library is busy with a scan, conversion or repair; retry when it finishes", 2)
+		}
 		return
 	}
 	defer a.files.Unlock()

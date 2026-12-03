@@ -1183,6 +1183,7 @@
   "lyrics.reason.threshold": "Below your saved automatic-match threshold of {score}.",
   "error.libraryFilters": "Invalid library filters or page",
   "error.librarySelectionLimit": "Select at most 10000 tracks at a time",
+  "error.libraryBusy": "Library is busy with a scan, conversion or repair; retry when it finishes",
   "error.libraryIDs": "Library record IDs must be positive",
   "error.libraryRefresh": "Library changed while refreshing; please retry",
   "error.libraryTrackGone": "Library track is no longer available",

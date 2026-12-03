@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ImagePlus, PencilLine, Search } from "lucide-react";
 import { useI18n } from "../i18n";
 import type { LyricsStatus, Source } from "../types";
@@ -19,6 +19,20 @@ export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChang
   const [all, setAll] = useState(false);
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<{ source: Source; action: "search" | "edit" | "cover"; trigger: string }>();
+  const savedFocus = useRef<{ id?: string; top?: number }>(null);
+  const headingID = `maintenance-${kind}-heading`;
+  useLayoutEffect(() => {
+    if (editor || busy || !savedFocus.current) return;
+    const { id, top } = savedFocus.current;
+    savedFocus.current = null;
+    const trigger = id ? document.getElementById(id) : null;
+    const target = trigger?.getClientRects().length ? trigger : document.getElementById(headingID);
+    if (!target?.getClientRects().length) return;
+    target.focus({ preventScroll: true });
+    if (target === trigger && top !== undefined) {
+      window.scrollBy({ top: target.getBoundingClientRect().top - top, behavior: "instant" });
+    } else target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  }, [busy, editor, headingID]);
   const albums = new Map<string, Source>();
   if (kind === "covers") for (const source of sources) {
     if (!source.present && !source.output_present) continue;
@@ -35,25 +49,28 @@ export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChang
     if (busy) return;
     openEditor(); setEditor({ source, action, trigger });
   }
-  function close(trigger = editor?.trigger, reveal = false) {
+  function close() {
     if (busy) return;
+    const trigger = editor?.trigger;
     setEditor(undefined);
     requestAnimationFrame(() => {
       const target = trigger ? document.getElementById(trigger) : null;
-      if (target?.getClientRects().length) {
-        target.focus({ preventScroll: true });
-        if (reveal) target.scrollIntoView({ block: "nearest", inline: "nearest" });
-      } else document.getElementById(`maintenance-${kind}-heading`)?.focus({ preventScroll: true });
+      (target?.getClientRects().length ? target : document.getElementById(headingID))?.focus({ preventScroll: true });
     });
   }
   function saveLyrics(source: Source, lyrics: LyricsStatus) {
     const index = matching.findIndex(item => item.id === source.id);
     const neighbor = all ? source : matching[index + 1] ?? matching[index - 1];
+    const origin = document.getElementById(`maintenance-search-${source.id}`)?.getBoundingClientRect();
+    savedFocus.current = {
+      id: neighbor && `maintenance-search-${neighbor.id}`,
+      top: origin && origin.top >= 0 && origin.bottom <= window.innerHeight ? origin.top : undefined,
+    };
     refresh({ id: source.id, lyrics });
-    close(neighbor ? `maintenance-search-${neighbor.id}` : "", !!neighbor);
+    setEditor(undefined);
   }
-  return <section className="content-maintenance" aria-labelledby={`maintenance-${kind}-heading`}>
-    <div className="section-heading"><h3 id={`maintenance-${kind}-heading`} tabIndex={-1}>{t(kind === "lyrics" ? "workbench.lyricsList" : "workbench.coversList")}</h3><InfoHint>{t(kind === "lyrics" ? "workbench.lyricsHint" : "workbench.coversHint")}</InfoHint></div>
+  return <section className="content-maintenance" aria-labelledby={headingID}>
+    <div className="section-heading"><h3 id={headingID} tabIndex={-1}>{t(kind === "lyrics" ? "workbench.lyricsList" : "workbench.coversList")}</h3><InfoHint>{t(kind === "lyrics" ? "workbench.lyricsHint" : "workbench.coversHint")}</InfoHint></div>
     <div className="content-maintenance-filters">
       <label className="field"><span>{t(kind === "lyrics" ? "workbench.findTrack" : "workbench.findAlbum")}</span><input type="search" value={query} disabled={busy || !!editor} onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
       <div className="segmented" role="group" aria-label={t("workbench.listScope")}><button type="button" aria-pressed={!all} disabled={busy || !!editor} onClick={() => { setAll(false); setPage(0); }}>{t("workbench.pending")} <span>{number(available.filter(missing).length)}</span></button><button type="button" aria-pressed={all} disabled={busy || !!editor} onClick={() => { setAll(true); setPage(0); }}>{t("workbench.showAll")} <span>{number(available.length)}</span></button></div>

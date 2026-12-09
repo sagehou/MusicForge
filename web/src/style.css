@@ -1322,6 +1322,7 @@ input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible
 /* Library toolbar */
 .library-surface { border: 0; border-radius: 0; padding: 0; background: transparent; }
 .library-toolbar-box {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2592,6 +2593,10 @@ input[role="switch"]:checked::after { transform: translateX(20px); background: v
   .library-navigation { flex: 1; }
   .library-navigation .segmented { display: flex; width: 100%; }
   .library-navigation .segmented button { flex: 1; flex-direction: column; padding: 4px; gap: 1px; min-width: 0; font-size: 0.75rem; line-height: 1.5; }
+  .library-toolbar-box:has(> .library-navigation .segmented) { grid-template-columns: minmax(0, 1fr) auto; }
+  .library-toolbar-box:has(> .library-navigation .segmented) > .library-navigation { grid-column: 1 / -1; grid-row: 1; }
+  .library-toolbar-box:has(> .library-navigation .segmented) > .library-toolbar { grid-column: 2; grid-row: 2; align-self: center; }
+  .library-toolbar-box:has(> .library-navigation .segmented) > .search { grid-column: 1; grid-row: 2; min-width: 0; }
   .library-toolbar-box > .search input,
   .settings-panel input:not([type="checkbox"], [type="radio"]),
   .settings-panel select,
@@ -2831,7 +2836,7 @@ input[role="switch"]:checked::after { transform: translateX(20px); background: v
 }
 .maintenance-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .maintenance-actions a { align-self: center; font-size: var(--font-size-small); }
-.saved-library-views { position: relative; flex: none; min-width: 0; }
+.saved-library-views { position: static; flex: none; min-width: 0; }
 .saved-library-views > summary {
   display: flex;
   align-items: center;

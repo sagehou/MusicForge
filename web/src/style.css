@@ -2593,7 +2593,7 @@ input[role="switch"]:checked::after { transform: translateX(20px); background: v
   .library-navigation { flex: 1; }
   .library-navigation .segmented { display: flex; width: 100%; }
   .library-navigation .segmented button { flex: 1; flex-direction: column; padding: 4px; gap: 1px; min-width: 0; font-size: 0.75rem; line-height: 1.5; }
-  .library-toolbar-box:has(> .library-navigation .segmented) { grid-template-columns: minmax(0, 1fr) auto; }
+  .library-toolbar-box { grid-template-columns: minmax(0, 1fr) auto; }
   .library-toolbar-box:has(> .library-navigation .segmented) > .library-navigation { grid-column: 1 / -1; grid-row: 1; }
   .library-toolbar-box:has(> .library-navigation .segmented) > .library-toolbar { grid-column: 2; grid-row: 2; align-self: center; }
   .library-toolbar-box:has(> .library-navigation .segmented) > .search { grid-column: 1; grid-row: 2; min-width: 0; }

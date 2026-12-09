@@ -95,6 +95,7 @@ test("lyrics settings save thresholds, retain drafts and offer output-only inspe
   await expect(sources.locator("li[data-enabled=true]").last()).toContainText("QQ Music");
   await sources.getByRole("checkbox", { name: "AMLL TTML DB", exact: true }).uncheck();
   await sources.getByRole("button", { name: "Move PetitLyrics down", exact: true }).click();
+  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Discard changes", exact: true }).click();
   await expect(score).toHaveValue("90");
   await expect(sources.getByRole("checkbox", { name: "QQ Music", exact: true })).not.toBeChecked();
@@ -131,6 +132,7 @@ test("lyrics settings save thresholds, retain drafts and offer output-only inspe
   await expect(page.locator("#workbench-lyrics")).toHaveAttribute("aria-pressed", "true");
   await setPreference(page, "language", "en");
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.locator(".lyrics-more-actions > summary").click();
   await page.getByRole("button", { name: "Identify existing lyric scripts", exact: true }).click();
   await expect.poll(() => batches.length).toBe(1);
   expect(batches[0]).toEqual({ all: true, refresh: false, inspect_only: true });
@@ -149,6 +151,7 @@ test("lyrics settings save thresholds, retain drafts and offer output-only inspe
   await expect(convert).toBeEnabled();
   await page.reload();
   await expect(progress).toContainText("converted 1 · skipped 2 · failed 0");
+  await page.locator(".lyrics-more-actions > summary").click();
   await page.screenshot({ path: "test-results/lyrics-maintenance-desktop-en.png", fullPage: true });
   await setPreference(page, "language", "zh-CN");
   await page.setViewportSize({ width: 320, height: 844 });

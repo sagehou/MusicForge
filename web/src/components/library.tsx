@@ -116,7 +116,7 @@ const Cover = memo(function Cover({ tracks, name, artist = false, transition = f
   </span>;
 });
 
-export function Library({ notify }: { notify: Notice }) {
+export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChange: (dirty: boolean) => void }) {
   const { t, status: statusLabel, locale, number } = useI18n();
   const [scope, setScope] = useState<Scope>(readScope);
   const [organizing, setOrganizing] = useState(organizingLibrary);
@@ -145,6 +145,13 @@ export function Library({ notify }: { notify: Notice }) {
   const [lyricsID, setLyricsID] = useState<number | undefined>(lyricsPageTrack);
   const [lyricsOrder, setLyricsOrder] = useState<number[]>([]);
   const [editorBusy, setEditorBusy] = useState(false);
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [maintenanceLyricsDirty, setMaintenanceLyricsDirty] = useState(false);
+  const [maintenanceCoversDirty, setMaintenanceCoversDirty] = useState(false);
+  const [maintenanceRevision, setMaintenanceRevision] = useState(0);
+  const maintenanceDirty = maintenanceLyricsDirty || maintenanceCoversDirty;
+  const maintenanceDirtyRef = useRef(maintenanceDirty);
+  maintenanceDirtyRef.current = maintenanceDirty;
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [sort, setSort] = useState(() => new URLSearchParams(location.search).get("sort") === "attention" ? "attention" : "name");
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -178,6 +185,10 @@ export function Library({ notify }: { notify: Notice }) {
   const chosen = [...selected].flatMap(id => known.has(id) ? [known.get(id)!] : []);
   const selectedKey = [...selected].join(",");
   useEffect(() => {
+    onDirtyChange(editorDirty || maintenanceDirty);
+    return () => onDirtyChange(false);
+  }, [editorDirty, maintenanceDirty, onDirtyChange]);
+  useEffect(() => {
     if (!selectedKey) { setSelectionRows([]); setSelectionPending(false); return; }
     setSelectionPending(true);
     const controller = new AbortController();
@@ -192,7 +203,7 @@ export function Library({ notify }: { notify: Notice }) {
     return () => controller.abort();
   }, [selectedKey, data?.revision]);
   useEffect(() => {
-    const back = () => { reviewRequest.current++; stepRequest.current++; standaloneOrderLoaded.current = false; navigation.current++; transition.current?.skipTransition(); setScope(readScope()); setOrganizing(organizingLibrary()); const params = new URLSearchParams(location.search); setFilter(params.get("status") || "all"); setLyricsFilter((params.get("lyrics") || "all") as LyricsMatchState | "all"); setScriptFilter(readScriptFilter()); setSort(params.get("sort") === "attention" ? "attention" : "name"); setQuery(params.get("q") || ""); setOffset(0); setDetailID(undefined); setAuditionID(undefined); setLyricsID(lyricsPageTrack()); setOptionsOpen(false); setLyricsOrder([]); setCoverID(undefined); setTool(undefined); };
+    const back = () => { if (maintenanceDirtyRef.current) { setMaintenanceRevision(value => value + 1); setMaintenanceLyricsDirty(false); setMaintenanceCoversDirty(false); } reviewRequest.current++; stepRequest.current++; standaloneOrderLoaded.current = false; navigation.current++; transition.current?.skipTransition(); setScope(readScope()); setOrganizing(organizingLibrary()); const params = new URLSearchParams(location.search); setFilter(params.get("status") || "all"); setLyricsFilter((params.get("lyrics") || "all") as LyricsMatchState | "all"); setScriptFilter(readScriptFilter()); setSort(params.get("sort") === "attention" ? "attention" : "name"); setQuery(params.get("q") || ""); setOffset(0); setDetailID(undefined); setAuditionID(undefined); setLyricsID(lyricsPageTrack()); setOptionsOpen(false); setLyricsOrder([]); setCoverID(undefined); setTool(undefined); setEditorDirty(false); };
     window.addEventListener("popstate", back);
     window.addEventListener("route-changed", back);
     return () => { window.removeEventListener("popstate", back); window.removeEventListener("route-changed", back); };
@@ -232,8 +243,8 @@ export function Library({ notify }: { notify: Notice }) {
     try { await api(path, "POST", body); notify(message); setSelected(new Set()); retry(); }
     catch (err) { notify(err as Error, true); } finally { setBusy(false); }
   }
-  function navigate(next: Scope, origin?: HTMLElement) {
-    if (editorBusy) return;
+  function navigate(next: Scope, origin?: HTMLElement, confirmed = false) {
+    if (!confirmed && !confirmEditorClose(true)) return;
     reviewRequest.current++; stepRequest.current++; setLyricsOrder([]);
     setDetailID(undefined); setLyricsID(undefined); setAuditionID(undefined); setCoverID(undefined); setTool(undefined);
     const params = new URLSearchParams({ view: next.view });
@@ -246,6 +257,7 @@ export function Library({ notify }: { notify: Notice }) {
     if (scriptFilter !== "all") params.set("lyrics_script", scriptFilter);
     if (sort !== "name") params.set("sort", sort);
     history.pushState(null, "", `/library?${params}`);
+    window.dispatchEvent(new Event("url-changed"));
     transition.current?.skipTransition();
     const revision = ++navigation.current;
     const update = () => { if (navigation.current === revision) { setScope(next); setOffset(0); setOptionsOpen(false); window.scrollTo(0, 0); } };
@@ -269,6 +281,7 @@ export function Library({ notify }: { notify: Notice }) {
     if (query.trim()) params.set("q", query.trim()); else params.delete("q");
     const search = params.toString();
     history.replaceState(null, "", `/library${search ? `?${search}` : ""}${location.hash}`);
+    window.dispatchEvent(new Event("url-changed"));
   }, [filter, lyricsFilter, scriptFilter, sort, query]);
   function changeMode(next: boolean) {
     setOrganizing(next);
@@ -276,6 +289,21 @@ export function Library({ notify }: { notify: Notice }) {
     if (next) params.set("mode", "organize"); else params.delete("mode");
     const hash = !next && ["#maintenance-workbench", "#library-comparison", "#lyrics-maintenance"].includes(location.hash) ? "" : location.hash;
     history.replaceState(null, "", `/library?${params}${hash}`);
+    window.dispatchEvent(new Event("url-changed"));
+  }
+  function confirmEditorClose(includeMaintenance = false) {
+    if (editorBusy) return false;
+    const hasDirty = editorDirty || includeMaintenance && maintenanceDirty;
+    if (hasDirty && !window.confirm(t("app.unsavedConfirm"))) return false;
+    if (editorDirty) setEditorDirty(false);
+    if (includeMaintenance && maintenanceDirty) {
+      setMaintenanceLyricsDirty(false); setMaintenanceCoversDirty(false); setMaintenanceRevision(value => value + 1);
+    }
+    return true;
+  }
+  function updateFilter(change: () => void) {
+    if (!clearDetails()) return;
+    change(); setOffset(0);
   }
   function toggle(ids: number[], checked: boolean) {
     setSelected(old => { const next = new Set(old); ids.forEach(id => checked ? next.add(id) : next.delete(id)); return next; });
@@ -320,37 +348,38 @@ export function Library({ notify }: { notify: Notice }) {
     if (query.trim()) params.set("q", query.trim()); else params.delete("q");
     return `/library?${params}`;
   }
-  function clearDetails() {
-    if (editorBusy) return;
+  function clearDetails(confirmed = false) {
+    if (!confirmed && !confirmEditorClose()) return false;
     reviewRequest.current++; stepRequest.current++;
-    if (standalone) { history.pushState(null, "", pickerHref()); window.dispatchEvent(new Event("route-changed")); return; }
+    if (standalone) { history.pushState(null, "", pickerHref()); window.dispatchEvent(new Event("url-changed")); window.dispatchEvent(new Event("route-changed")); return true; }
     setOffset(safeOffset); setDetailID(undefined); setLyricsID(undefined); setAuditionID(undefined); setCoverID(undefined); setTool(undefined);
+    return true;
   }
   function openDetails(id: number) {
-    if (editorBusy) return;
+    if (!confirmEditorClose()) return;
     reviewRequest.current++; stepRequest.current++;
     setCoverID(undefined); setTool(undefined); setLyricsID(undefined); setAuditionID(undefined); setDetailID(current => current === id ? undefined : id);
   }
   function openAudition(id: number, editLyrics = false) {
-    if (editorBusy) return;
+    if (!confirmEditorClose()) return;
     reviewRequest.current++; stepRequest.current++;
     setCoverID(undefined); setTool(undefined); setDetailID(undefined); setLyricsID(undefined);
     setAuditionID(current => current === id && auditionEditing === editLyrics ? undefined : id);
     setAuditionEditing(editLyrics);
   }
   function openTool(kind: LibraryTool, trigger: string, sources?: Source[]) {
-    if (editorBusy) return;
-    clearDetails(); setTool({ kind, trigger, sources });
+    if (!clearDetails()) return;
+    setTool({ kind, trigger, sources });
   }
   function openArtwork(id: number, trigger: string) {
-    if (editorBusy) return;
-    clearDetails(); setCoverID(id); setCoverTrigger(trigger);
+    if (!clearDetails()) return;
+    setCoverID(id); setCoverTrigger(trigger);
   }
   function reviewTracks(ids: number[]) {
-    if (editorBusy) return;
-    clearDetails(); setSelected(new Set(ids)); navigate({ ...scope, view: "tracks" }); changeMode(false); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0);
+    if (!clearDetails()) return;
+    setSelected(new Set(ids)); navigate({ ...scope, view: "tracks" }, undefined, true); changeMode(false); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0);
   }
-  function changePage(next: number) { if (!editorBusy) { clearDetails(); setOffset(next); } }
+  function changePage(next: number) { if (clearDetails()) setOffset(next); }
   function adjacent(id: number, direction: number, lyrics = false) {
     if (pending) return undefined;
     if (!lyrics) return direction < 0 ? data?.previous : data?.next;
@@ -358,14 +387,14 @@ export function Library({ notify }: { notify: Notice }) {
     return index < 0 ? undefined : lyricsOrder[index + direction];
   }
   function openLyrics(id: number) {
-    if (editorBusy) return;
+    if (!confirmEditorClose()) return;
     setCoverID(undefined); setTool(undefined); setDetailID(undefined); setAuditionID(undefined);
     stepRequest.current++; reviewRequest.current++;
     setLyricsOrder([]); if (lyricsID !== id) void loadLyricsOrder();
     setLyricsID(current => current === id ? undefined : id);
   }
   async function step(id: number | undefined, lyrics = false) {
-    if (!id || editorBusy) return;
+    if (!id || !confirmEditorClose()) return;
     const version = ++stepRequest.current;
     try {
       let next: Source | undefined;
@@ -379,7 +408,7 @@ export function Library({ notify }: { notify: Notice }) {
       }
       if (!next || !id) { retry(); return; }
       setExtraSource(next);
-      if (standalone) history.replaceState(null, "", pickerHref(next.id));
+      if (standalone) { history.replaceState(null, "", pickerHref(next.id)); window.dispatchEvent(new Event("url-changed")); }
       if (lyrics) setLyricsID(next.id); else setDetailID(next.id);
     } catch (err) { if (stepRequest.current === version) notify(err as Error, true); }
   }
@@ -451,7 +480,7 @@ export function Library({ notify }: { notify: Notice }) {
         </div>
       </div>
     </section>}
-    {coverID && coverTrigger === "album-artwork-trigger" && known.has(coverID) && <ArtworkEditor key={coverID} source={known.get(coverID)!} saved={retry} close={() => setCoverID(undefined)} returnFocusID={coverTrigger} onBusyChange={setEditorBusy} />}
+    {coverID && coverTrigger === "album-artwork-trigger" && known.has(coverID) && <ArtworkEditor key={coverID} source={known.get(coverID)!} saved={retry} close={clearDetails} returnFocusID={coverTrigger} onBusyChange={setEditorBusy} onDirtyChange={setEditorDirty} />}
     <section className={`library-surface ${isAlbum ? "album-library" : ""}`} aria-busy={pending}>
       <div className="library-toolbar-box">
       <div className="library-navigation">{!scope.artist && <div className="segmented" role="group" aria-label={t("library.browse")}>
@@ -462,17 +491,18 @@ export function Library({ notify }: { notify: Notice }) {
 
       </div>
       <SavedLibraryViews disabled={editorBusy || busy} search={new URLSearchParams({ view: scope.view, ...(scope.artist !== undefined ? { artist: scope.artist } : {}), ...(scope.album !== undefined ? { album: scope.album } : {}), q: query, status: filter, lyrics: lyricsFilter, lyrics_script: scriptFilter, sort }).toString()} apply={search => {
-        if (editorBusy || busy) return;
+        if (editorBusy || busy || !confirmEditorClose(true)) return;
         setSelected(new Set()); setCoverID(undefined);
         const params = new URLSearchParams(search);
         if (organizing) params.set("mode", "organize");
         history.pushState(null, "", `/library?${params}`);
+        window.dispatchEvent(new Event("url-changed"));
         window.dispatchEvent(new Event("route-changed"));
       }} />
       <div className="table-toolbar library-toolbar">
         <div className="library-display-actions">
 
-        <details className="library-options" data-filtered={filter !== "all" || lyricsFilter !== "all" || scriptFilter !== "all"} open={optionsOpen} onChange={event => { if (event.target instanceof HTMLSelectElement) event.currentTarget.querySelector("summary")?.focus(); }} onKeyDown={event => { if (event.key === "Escape" && event.currentTarget.open) { event.preventDefault(); event.stopPropagation(); setOptionsOpen(false); event.currentTarget.querySelector("summary")?.focus(); } }}>
+        <details className="library-options" data-filtered={filter !== "all" || lyricsFilter !== "all" || scriptFilter !== "all"} open={optionsOpen} onToggle={event => setOptionsOpen(event.currentTarget.open)} onChange={event => { if (event.target instanceof HTMLSelectElement) event.currentTarget.querySelector("summary")?.focus(); }} onKeyDown={event => { if (event.key === "Escape" && event.currentTarget.open) { event.preventDefault(); event.stopPropagation(); setOptionsOpen(false); event.currentTarget.querySelector("summary")?.focus(); } }}>
           <summary aria-label={t("library.options")} title={[t("library.options"), filter !== "all" ? statusLabel(filter) : "", lyricsFilter !== "all" ? t(`lyrics.state.${lyricsFilter}`) : "", scriptFilter !== "all" ? t(`lyrics.script.${scriptFilter}`) : ""].filter(Boolean).join(" · ")} onClick={event => { event.preventDefault(); setOptionsOpen(open => !open); }}><SlidersHorizontal size={17} /></summary>
           <div className="library-options-body">
         {!showingTracks && layout === "grid" && <div className="density-control"><span>{t("library.coverSize")}</span><div className="segmented" role="group" aria-label={t("library.coverSize")}>
@@ -482,25 +512,30 @@ export function Library({ notify }: { notify: Notice }) {
           <button aria-label={t("library.grid")} title={t("library.grid")} aria-pressed={layout === "grid"} onClick={event => { setLayout("grid"); savePreference("layout", "grid"); setOptionsOpen(false); event.currentTarget.closest("details")?.querySelector("summary")?.focus(); }}><Grid2X2 size={17} /></button>
           <button aria-label={t("library.list")} title={t("library.list")} aria-pressed={layout === "list"} onClick={event => { setLayout("list"); savePreference("layout", "list"); setOptionsOpen(false); event.currentTarget.closest("details")?.querySelector("summary")?.focus(); }}><List size={17} /></button>
         </div>}
-            <select disabled={editorBusy} aria-label={t("library.filter")} value={filter} onChange={event => { clearDetails(); setFilter(event.target.value); setOffset(0); setOptionsOpen(false); }}><option value="all">{t("library.allStatuses")}</option>{priority.slice().reverse().map(state => <option value={state} key={state}>{statusLabel(state)}</option>)}</select>
-            <select disabled={editorBusy} aria-label={t("lyrics.filter")} value={lyricsFilter} onChange={event => { clearDetails(); setLyricsFilter(event.target.value as LyricsMatchState | "all"); setOffset(0); setOptionsOpen(false); }}><option value="all">{t("lyrics.allStates")}</option>{lyricsMatchStates.map(state => <option value={state} key={state}>{t(`lyrics.state.${state}`)}</option>)}</select>
-            <select disabled={editorBusy} aria-label={t("lyrics.scriptFilter")} value={scriptFilter} onChange={event => { clearDetails(); setScriptFilter(event.target.value as ScriptFilter); setOffset(0); setOptionsOpen(false); }}>{scriptFilters.map(script => <option value={script} key={script}>{t(`lyrics.script.${script}`)}</option>)}</select>
-            {!isAlbum && <select disabled={editorBusy} aria-label={t("library.sort")} value={sort} onChange={event => { clearDetails(); setSort(event.target.value); setOffset(0); setOptionsOpen(false); }}><option value="name">{t("library.sortName")}</option><option value="attention">{t("library.sortAttention")}</option></select>}
+            <select disabled={editorBusy} aria-label={t("library.filter")} value={filter} onChange={event => { updateFilter(() => setFilter(event.target.value)); setOptionsOpen(false); }}><option value="all">{t("library.allStatuses")}</option>{priority.slice().reverse().map(state => <option value={state} key={state}>{statusLabel(state)}</option>)}</select>
+            <select disabled={editorBusy} aria-label={t("lyrics.filter")} value={lyricsFilter} onChange={event => { updateFilter(() => setLyricsFilter(event.target.value as LyricsMatchState | "all")); setOptionsOpen(false); }}><option value="all">{t("lyrics.allStates")}</option>{lyricsMatchStates.map(state => <option value={state} key={state}>{t(`lyrics.state.${state}`)}</option>)}</select>
+            <select disabled={editorBusy} aria-label={t("lyrics.scriptFilter")} value={scriptFilter} onChange={event => { updateFilter(() => setScriptFilter(event.target.value as ScriptFilter)); setOptionsOpen(false); }}>{scriptFilters.map(script => <option value={script} key={script}>{t(`lyrics.script.${script}`)}</option>)}</select>
+            {!isAlbum && <select disabled={editorBusy} aria-label={t("library.sort")} value={sort} onChange={event => { updateFilter(() => setSort(event.target.value)); setOptionsOpen(false); }}><option value="name">{t("library.sortName")}</option><option value="attention">{t("library.sortAttention")}</option></select>}
 
           </div>
         </details>
         </div>
       </div>
-        <div className="search"><Search size={17} aria-hidden="true" /><input type="search" disabled={editorBusy} aria-label={t("library.search")} placeholder={t("library.searchPlaceholder")} value={query} onChange={event => { clearDetails(); setQuery(event.target.value); setOffset(0); }} />{query && <button disabled={editorBusy} aria-label={t("library.clearSearch")} title={t("library.clearSearch")} onClick={() => { clearDetails(); setQuery(""); setOffset(0); }}><X size={16} /></button>}</div>
+        <div className="search"><Search size={17} aria-hidden="true" /><input type="search" disabled={editorBusy} aria-label={t("library.search")} placeholder={t("library.searchPlaceholder")} value={query} onChange={event => updateFilter(() => setQuery(event.target.value))} />{query && <button disabled={editorBusy} aria-label={t("library.clearSearch")} title={t("library.clearSearch")} onClick={() => updateFilter(() => setQuery(""))}><X size={16} /></button>}</div>
       {(filter !== "all" || lyricsFilter !== "all" || scriptFilter !== "all") && <div className="active-filters" role="group" aria-label={t("library.activeFilters")}>
-        {filter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: statusLabel(filter) })} onClick={() => { clearDetails(); setFilter("all"); setOffset(0); }}><span>{t("library.filter")} · {statusLabel(filter)}</span><X size={12} /></button>}
-        {lyricsFilter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: t(`lyrics.state.${lyricsFilter}`) })} onClick={() => { clearDetails(); setLyricsFilter("all"); setOffset(0); }}><span>{t("lyrics.filter")} · {t(`lyrics.state.${lyricsFilter}`)}</span><X size={12} /></button>}
-        {scriptFilter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: t(`lyrics.script.${scriptFilter}`) })} onClick={() => { clearDetails(); setScriptFilter("all"); setOffset(0); }}><span>{t("lyrics.scriptFilter")} · {t(`lyrics.script.${scriptFilter}`)}</span><X size={12} /></button>}
-        <button disabled={editorBusy} className="clear-filters" onClick={() => { clearDetails(); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setOffset(0); }}>{t("library.clearFilters")}</button>
+        {filter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: statusLabel(filter) })} onClick={() => updateFilter(() => setFilter("all"))}><span>{t("library.filter")} · {statusLabel(filter)}</span><X size={12} /></button>}
+        {lyricsFilter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: t(`lyrics.state.${lyricsFilter}`) })} onClick={() => updateFilter(() => setLyricsFilter("all"))}><span>{t("lyrics.filter")} · {t(`lyrics.state.${lyricsFilter}`)}</span><X size={12} /></button>}
+        {scriptFilter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: t(`lyrics.script.${scriptFilter}`) })} onClick={() => updateFilter(() => setScriptFilter("all"))}><span>{t("lyrics.scriptFilter")} · {t(`lyrics.script.${scriptFilter}`)}</span><X size={12} /></button>}
+        <button disabled={editorBusy} className="clear-filters" onClick={() => updateFilter(() => { setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); })}>{t("library.clearFilters")}</button>
       </div>}
 
       </div>
     <div className="library-organize" hidden={!organizing}>
+    <div className="library-scope-summary">
+      <div><span>{t("library.currentScope")}</span><strong dir="auto">{isAlbum ? album?.album || scope.album : scope.artist ? artist?.artist || scope.artist : t("library.scopeRoot")}</strong></div>
+      <span>{t("library.scopeItems", { count: data.matched })}</span>
+      {selected.size > 0 && <span>{t("library.selected", { count: selected.size })}</span>}
+    </div>
     <div className="library-tool-actions" role="group" aria-label={t("library.tools")}>
       <Button id="playlist-tool-trigger" size="sm" variant="ghost" disabled={editorBusy} onClick={() => openTool("playlist", "playlist-tool-trigger")}><ListMusic size={15} />{t("playlist.title")}</Button>
       <Button id="fingerprints-tool-trigger" size="sm" variant="ghost" disabled={editorBusy} onClick={() => openTool("fingerprints", "fingerprints-tool-trigger")}><Fingerprint size={15} />{t("fingerprint.open")}</Button>
@@ -509,7 +544,7 @@ export function Library({ notify }: { notify: Notice }) {
     {tool && tool.kind !== "tags" && <LibraryTools key={tool.kind} tool={tool.kind} scopeQuery={scopeParams.toString()} selected={chosen} select={reviewTracks} notify={notify} close={() => setTool(undefined)} returnFocusID={tool.trigger} onBusyChange={setEditorBusy} />}
     <div className="library-maintenance">
       {!scope.artist && !isAlbum && <LibraryComparison counts={data.counts} notify={notify} />}
-      <MaintenanceWorkbench active={organizing} scopeQuery={scopeParams.toString()} scope={isAlbum ? "album" : scope.artist ? "artist" : undefined} inventory={data.lyrics} selected={chosen} notify={notify} select={reviewTracks} busy={editorBusy} onBusyChange={setEditorBusy} openEditor={clearDetails} />
+      <MaintenanceWorkbench active={organizing} revision={maintenanceRevision} scopeQuery={scopeParams.toString()} scope={isAlbum ? "album" : scope.artist ? "artist" : undefined} inventory={data.lyrics} selected={chosen} notify={notify} select={reviewTracks} busy={editorBusy} onBusyChange={setEditorBusy} onLyricsDirtyChange={setMaintenanceLyricsDirty} onCoversDirtyChange={setMaintenanceCoversDirty} openEditor={clearDetails} />
     </div>
     </div>
       <div className="library-selection-toolbar">
@@ -554,18 +589,18 @@ export function Library({ notify }: { notify: Notice }) {
             <td className="track-output"><Badge status={source.status} />{source.output_present && source.status !== "ready" && source.status !== "possibly_damaged" && <small>{t("library.stillPlayable")}</small>}<RepairControls source={source} notify={notify} refresh={retry} compact />{!source.present && !source.output && !source.output_present && <Button className="forget-record" size="icon" variant="ghost" aria-label={t("library.forgetRecord")} title={t("library.forgetRecord")} disabled={busy} onClick={() => void forget([source.id])}><Trash2 size={15} /></Button>}{source.error && <Button variant="ghost" size="icon" aria-label={t("library.errorDetails")} title={t("library.errorDetails")} disabled={editorBusy} onClick={() => openDetails(source.id)}><Info size={15} /></Button>}</td>
             <td className="track-lyrics"><LyricsTrack source={source} notify={notify} onChoose={() => openLyrics(source.id)} onEdit={() => openAudition(source.id, true)} expanded={lyricsID === source.id} editing={auditionID === source.id && auditionEditing} disabled={editorBusy} /></td>
           </tr>{expanded && <tr className="track-expanded-row"><td colSpan={trackColumns}>
-            {editingCover && <ArtworkEditor key={source.id} source={source} saved={retry} close={() => setCoverID(undefined)} returnFocusID={coverTrigger} onBusyChange={setEditorBusy} />}
+            {editingCover && <ArtworkEditor key={source.id} source={source} saved={retry} close={clearDetails} returnFocusID={coverTrigger} onBusyChange={setEditorBusy} onDirtyChange={setEditorDirty} />}
             {editingTags && tool && <LibraryTools tool="tags" scopeQuery={scopeParams.toString()} selected={tool.sources!} select={reviewTracks} notify={notify} close={() => setTool(undefined)} returnFocusID={tool.trigger} onBusyChange={setEditorBusy} />}
             {detailID === source.id && <InlineDetails className="track-details" id={`track-details-${source.id}`} returnFocusID={`track-title-${source.id}`} title={t("library.fileDetails")} subtitle={source.title || source.path} close={clearDetails} actions={<><Button variant="ghost" size="icon" aria-label={t("library.previousTrack")} title={t("library.previousTrack")} disabled={!adjacent(source.id, -1)} onClick={() => step(adjacent(source.id, -1))}><ChevronLeft size={17} /></Button><Button variant="ghost" size="icon" aria-label={t("library.nextTrack")} title={t("library.nextTrack")} disabled={!adjacent(source.id, 1)} onClick={() => step(adjacent(source.id, 1))}><ChevronRight size={17} /></Button></>}><div className="actions track-detail-actions"><Button size="sm" variant="outline" disabled={editorBusy || !source.output_present} onClick={() => openTool("tags", `track-title-${source.id}`, [source])}><Tags size={14} />{t("tags.open")}</Button><Button size="sm" variant="outline" disabled={editorBusy} onClick={() => openArtwork(source.id, `track-title-${source.id}`)}>{t("coverEdit.title")}</Button></div><TrackDetails source={source} notify={notify} /></InlineDetails>}
             {lyricsID === source.id && <LyricsPicker onBusyChange={setEditorBusy} key={`${source.id}:${source.output}`} source={source} notify={notify} close={clearDetails} saved={(lyrics, advance) => saveLyrics(source, lyrics, advance)} previous={adjacent(source.id, -1, true) ? () => step(adjacent(source.id, -1, true), true) : undefined} next={adjacent(source.id, 1, true) ? () => step(adjacent(source.id, 1, true), true) : undefined} />}
-            {auditionID === source.id && source.output_present && source.output && <ArtifactAudition key={`${source.id}:${source.output}:${auditionEditing}`} source={source} close={clearDetails} editLyrics={auditionEditing} onBusyChange={setEditorBusy} />}
+            {auditionID === source.id && source.output_present && source.output && <ArtifactAudition key={`${source.id}:${source.output}:${auditionEditing}`} source={source} close={clearDetails} editLyrics={auditionEditing} onBusyChange={setEditorBusy} onDirtyChange={setEditorDirty} />}
           </td></tr>}</Fragment>;
         })}</tbody></table></div>}
         <div className="pagination">{pageSize > 0 && <span>{t(showingTracks ? "library.pagination" : "library.groupPagination", { start: safeOffset + 1, end: safeOffset + pageSize, total: count })}</span>}
           <Button variant="ghost" size="icon" aria-label={t("library.previous")} title={t("library.previous")} disabled={editorBusy || pending || safeOffset === 0} onClick={() => changePage(Math.max(0, safeOffset - 50))}><ChevronLeft size={16} /></Button>
           <Button variant="ghost" size="icon" aria-label={t("library.next")} title={t("library.next")} disabled={editorBusy || pending || safeOffset + 50 >= count} onClick={() => changePage(safeOffset + 50)}><ChevronRight size={16} /></Button>
         </div>
-      </> : <Empty title={data.counts.tracks ? t("library.noMatch") : t("library.empty")}>{data.counts.tracks ? <Button id="library-empty-action" variant="outline" onClick={() => { clearDetails(); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0); }}>{t("library.clearFilters")}</Button> : <Button asChild variant="outline"><a href="/settings?section=library">{t("overview.openSettings")}</a></Button>}</Empty>}
+      </> : <Empty title={data.counts.tracks ? t("library.noMatch") : t("library.empty")}>{data.counts.tracks ? <Button id="library-empty-action" variant="outline" onClick={() => updateFilter(() => { setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); })}>{t("library.clearFilters")}</Button> : <Button asChild variant="outline"><a href="/settings?section=library">{t("overview.openSettings")}</a></Button>}</Empty>}
     </section>
   </>;
 }

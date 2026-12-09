@@ -79,12 +79,17 @@ function LyricsControls({ notify, getIDs, disabled = false, label = "lyrics.sear
     <div className="actions lyrics-quick-actions">
       <LyricsSearchButton all={!getIDs} getIDs={getIDs} label={label} notify={notify} disabled={disabled || busy || running} onStarted={resource.retry} />
       {!getIDs && report.resumable && <Button type="button" size="sm" variant="outline" disabled={busy || running} onClick={() => void resume()}><Play size={13} />{t("lyrics.resume", { count: report.remaining ?? 0 })}</Button>}
-      <LyricsSearchButton all={!getIDs} getIDs={getIDs} inspectOnly label="lyrics.inspect" notify={notify} disabled={disabled || busy || running} onStarted={resource.retry} />
-      <LyricsSearchButton all={!getIDs} getIDs={getIDs} simplifyTraditional label="lyrics.simplifyAll" notify={notify} disabled={disabled || busy || running} onStarted={resource.retry} />
       {running && <Button variant="outline" size="sm" disabled={busy || report.stopping} onClick={() => void stop()}><Square size={13} />{t(report.stopping ? "lyrics.stopping" : "lyrics.stop")}</Button>}
       <Button asChild variant="ghost" size="sm"><a href="/settings?section=lyrics"><Settings2 size={14} />{t("lyrics.settings")}</a></Button>
-      <InfoHint><p>{t("lyrics.batchHint")}</p><p>{t("lyrics.inspectHint")}</p><p>{t("lyrics.simplifyHint")}</p><p>{t("lyrics.replaceHint")}</p></InfoHint>
-      <Button asChild variant="ghost" size="sm"><a href="/library?view=tracks&lyrics_script=traditional">{t("lyrics.filterTraditional")}</a></Button>
+      <details className="lyrics-more-actions">
+        <summary>{t("library.moreActions")}</summary>
+        <div className="actions">
+          <LyricsSearchButton all={!getIDs} getIDs={getIDs} inspectOnly label="lyrics.inspect" notify={notify} disabled={disabled || busy || running} onStarted={resource.retry} />
+          <LyricsSearchButton all={!getIDs} getIDs={getIDs} simplifyTraditional label="lyrics.simplifyAll" notify={notify} disabled={disabled || busy || running} onStarted={resource.retry} />
+          <Button asChild variant="ghost" size="sm"><a href="/library?view=tracks&lyrics_script=traditional">{t("lyrics.filterTraditional")}</a></Button>
+          <InfoHint><p>{t("lyrics.batchHint")}</p><p>{t("lyrics.inspectHint")}</p><p>{t("lyrics.simplifyHint")}</p><p>{t("lyrics.replaceHint")}</p></InfoHint>
+        </div>
+      </details>
     </div>
     <ResourceWarning error={resource.error} retry={resource.retry} />
     {running && !!getIDs && <a className="lyrics-global-progress" href="/library?view=tracks#lyrics-maintenance">{t("lyrics.globalProgress")}</a>}
@@ -126,7 +131,7 @@ export function LyricsSettings({ notify, notification, onDirtyChange }: { notify
         <LyricsProviderOptions providers={options.providers} disabled={busy} change={providers => setDraft({ ...options, providers })} />
       </section>
 
-      <div className="settings-save" data-dirty={dirty}>{notification}<span>{t(dirty ? "settings.unsaved" : "settings.savedIn")}</span><Button type="button" variant="ghost" disabled={busy || !dirty} onClick={() => setDraft(undefined)}>{t("settings.discard")}</Button><Button type="submit" form="lyrics-options-form" disabled={busy || !dirty}><Check size={16} />{t("settings.save")}</Button></div>
+      <div className="settings-save" data-dirty={dirty}>{notification}<span>{t(dirty ? "settings.unsaved" : "settings.savedIn")}</span><Button type="button" variant="ghost" disabled={busy || !dirty} onClick={() => { if (!dirty || window.confirm(t("app.unsavedConfirm"))) setDraft(undefined); }}>{t("settings.discard")}</Button><Button type="submit" form="lyrics-options-form" disabled={busy || !dirty}><Check size={16} />{t("settings.save")}</Button></div>
     </form>
     <div className="actions"><Button asChild variant="outline" size="sm"><a href="/library?view=tracks#lyrics-maintenance"><FileMusic size={15} />{t("lyrics.manage")}</a></Button></div>
     <LyricsProviderDiagnostics notify={notify} />

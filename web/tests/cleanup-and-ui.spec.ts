@@ -122,7 +122,7 @@ test("sidebar collapse persists and icon navigation stays accessible across lang
 
 test("dashboard uses real clamped completion and functional quick actions", async ({ page }) => {
   await setup(page);
-  let data = { ...dashboard, ready_count: 2000 };
+  let data = { ...dashboard, ready_count: 2000, failed_count: 0, rebuild_count: 0, expired_count: 0 };
   await page.route("**/api/dashboard", route => route.fulfill({ json: data }));
   const scans: unknown[] = [];
   await page.route("**/api/library/scan", route => { scans.push(route.request().postDataJSON()); return route.fulfill({ status: 202, json: { job_id: 1 } }); });
@@ -230,6 +230,8 @@ for (const width of [1440, 390]) {
     await expect(page.locator(".lyrics-stat-val")).toHaveText("1 / 6");
     await expect(page.locator(".lyrics-state-row > strong")).toHaveText(["1", "1", "1", "1", "1"]);
     await expect(page.locator(".active-track")).toHaveCount(6);
+    await expect(page.locator('.active-track[data-active="true"]').first()).toHaveAttribute("href", /\/jobs\?task=/);
+    await expect(page.locator('.active-track[data-active="false"]').first()).toHaveAttribute("href", /\/library\?view=tracks&q=/);
     for (const cover of await page.locator(".active-track:visible img").all()) {
       await expect.poll(() => cover.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(320);
     }
@@ -245,9 +247,9 @@ for (const width of [1440, 390]) {
       const title = await page.getByRole("heading", { level: 1 }).boundingBox();
       expect(title!.width).toBeGreaterThan(90);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const attention = (await page.locator(".overview-attention").boundingBox())!;
+      const storage = (await page.locator(".storage-summary").boundingBox())!;
       const navigation = (await page.locator(".sidebar").boundingBox())!;
-      expect(attention.y + attention.height).toBeLessThanOrEqual(navigation.y);
+      expect(storage.y + storage.height).toBeLessThanOrEqual(navigation.y);
       await page.screenshot({ path: "test-results/overview-bottom-390-dark-zh.png", animations: "disabled" });
       await page.evaluate(() => window.scrollTo(0, 0));
     }
@@ -259,11 +261,11 @@ for (const width of [1440, 390]) {
       for (const [screenWidth, screenHeight, language] of [[1366, 768, "zh-CN"], [1280, 720, "zh-CN"], [1101, 768, "en"], [1024, 768, "zh-CN"], [768, 1024, "zh-CN"], [1280, 720, "en"]] as const) {
         await page.setViewportSize({ width: screenWidth, height: screenHeight });
         await setPreference(page, "language", language);
-        const cards = await page.locator(".lyrics-summary, .storage-summary, .overview-attention").all();
+        const cards = await page.locator(".lyrics-summary, .storage-summary").all();
         const boxes = await Promise.all(cards.map(card => card.boundingBox()));
         expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1);
         expect(Math.max(...boxes.map(box => box!.y + box!.height)) - Math.min(...boxes.map(box => box!.y + box!.height))).toBeLessThanOrEqual(1);
-        for (const card of await page.locator(".readiness-panel, .recent-panel, .lyrics-summary, .storage-summary, .overview-attention").all()) {
+        for (const card of await page.locator(".readiness-panel, .recent-panel, .lyrics-summary, .storage-summary").all()) {
           expect(await card.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
         }
         for (const row of await page.locator(".job-row").all()) {
@@ -297,6 +299,7 @@ for (const width of [1440, 390]) {
     }
     await page.getByRole("link", { name: "任务", exact: true }).click();
     await expect(page.locator(".task")).toHaveCount(5);
+    await expect(page.locator('.task-title > strong').first()).toHaveAttribute("title", /\d{4}/);
     for (const group of await page.locator(".task-group").all()) {
       if (!await group.evaluate(node => (node as HTMLDetailsElement).open)) await group.locator(":scope > summary").click();
     }
@@ -315,26 +318,22 @@ for (const width of [1440, 390]) {
       expect(success!.height).toBeLessThan(150);
     }
     if (width <= 600) {
-      const filters = page.locator('.filter-tabs');
-      const bounds = (await filters.boundingBox())!;
-      for (const button of await filters.getByRole('button').all()) {
-        const box = (await button.boundingBox())!;
-        expect(box.x).toBeGreaterThanOrEqual(bounds.x);
-        expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
-        expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1);
-        expect(box.height).toBeGreaterThanOrEqual(40);
-      }
+      const filters = page.getByLabel("按状态筛选任务", { exact: true });
+      await expect(filters).toBeVisible();
+      expect(await filters.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      await expect(filters.locator("optgroup")).toHaveAttribute("label", ["进行中", "需处理", "历史"]);
       for (const button of await page.locator('.task-actions .ui-button:visible').all()) {
         const box = (await button.boundingBox())!;
         expect(box.width).toBeGreaterThanOrEqual(40);
         expect(box.height).toBeGreaterThanOrEqual(40);
       }
-      await filters.getByRole('button', { name: '失败', exact: true }).click();
+      await filters.selectOption("failed");
       await expect(page.locator('.task')).toHaveCount(1);
       await expect(page.locator('.task')).toHaveAttribute('data-state', 'failed');
-      await filters.getByRole('button', { name: '已停止', exact: true }).click();
-      await expect(page.locator('.task')).toHaveCount(0);
-      await filters.getByRole('button', { name: '全部', exact: true }).click();
+      await filters.selectOption("stopped");
+      await expect(page.locator(".task")).toHaveCount(0);
+      await expect(page.locator(".jobs-panel .empty")).toBeVisible();
+      await filters.selectOption("all");
       await expect(page.locator('.task')).toHaveCount(5);
       for (const group of await page.locator(".task-group").all()) {
         if (!await group.evaluate(node => (node as HTMLDetailsElement).open)) await group.locator(":scope > summary").click();
@@ -430,9 +429,9 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width: 320, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const attention = (await page.locator(".overview-attention").boundingBox())!;
+      const storage = (await page.locator(".storage-summary").boundingBox())!;
       const navigation = (await page.locator(".sidebar").boundingBox())!;
-      expect(attention.y + attention.height).toBeLessThanOrEqual(navigation.y);
+      expect(storage.y + storage.height).toBeLessThanOrEqual(navigation.y);
       await page.screenshot({ path: "test-results/overview-completed-320-dark.png", fullPage: true, animations: "disabled" });
     }
     expect(errors).toEqual([]);

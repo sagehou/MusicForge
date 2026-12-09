@@ -61,10 +61,10 @@ const workbenchViews: WorkbenchView[] = ["lyrics", "covers", "issues", "loudness
 const workbenchIcons = { lyrics: FileMusic, covers: Image, issues: ScanSearch, loudness: AudioLines, suggestions: FolderSync, history: History, storage: HardDrive };
 function initialWorkbenchView(): WorkbenchView { return location.hash === "#maintenance-workbench" ? "issues" : "lyrics"; }
 
-export function MaintenanceWorkbench({ active, scopeQuery, scope, inventory, selected, select, notify, busy, onBusyChange, openEditor }: {
-  active: boolean; scopeQuery: string; scope?: "album" | "artist"; inventory: LyricsInventory;
+export function MaintenanceWorkbench({ active, revision, scopeQuery, scope, inventory, selected, select, notify, busy, onBusyChange, onLyricsDirtyChange, onCoversDirtyChange, openEditor }: {
+  active: boolean; revision: number; scopeQuery: string; scope?: "album" | "artist"; inventory: LyricsInventory;
   selected: Source[]; select: (ids: number[]) => void; notify: Notice; busy: boolean;
-  onBusyChange: (busy: boolean) => void; openEditor: () => void;
+  onBusyChange: (busy: boolean) => void; onLyricsDirtyChange: (dirty: boolean) => void; onCoversDirtyChange: (dirty: boolean) => void; openEditor: (confirmed?: boolean) => boolean;
 }) {
   const { t } = useI18n();
   const workbench = useRef<HTMLElement>(null);
@@ -87,14 +87,14 @@ export function MaintenanceWorkbench({ active, scopeQuery, scope, inventory, sel
   return <section ref={workbench} className="maintenance-workbench" id="maintenance-workbench" aria-labelledby="workbench-heading">
     <div className="section-heading"><div className="actions"><h2 id="workbench-heading">{t("maintenance.title")}</h2><InfoHint label={`${t("maintenance.title")} · ${t("app.moreInfo")}`}>{t("maintenance.hint")}</InfoHint></div><Button asChild size="sm" variant="ghost"><a href="/jobs#maintenance-progress">{t("progress.open")}</a></Button></div>
     <div className="workbench-navigation" role="group" aria-label={t("workbench.navigation")}>{workbenchViews.map(item => { const Icon = workbenchIcons[item]; return <Button key={item} id={`workbench-${item}`} variant="ghost" size="sm" aria-pressed={view === item} aria-controls={`workbench-panel-${item}`} disabled={busy} onClick={() => change(item)}><Icon size={16} aria-hidden="true" />{t(`workbench.${item}`)}</Button>; })}</div>
-    {visited && <WorkbenchContent key={contentScope.toString()} scopeQuery={scopeQuery} scope={scope} inventory={inventory} selected={selected} select={select} notify={notify} view={view} views={views} busy={busy} onBusyChange={onBusyChange} openEditor={openEditor} />}
+    {visited && <WorkbenchContent key={`${contentScope.toString()}:${revision}`} scopeQuery={scopeQuery} scope={scope} inventory={inventory} selected={selected} select={select} notify={notify} view={view} views={views} busy={busy} onBusyChange={onBusyChange} onLyricsDirtyChange={onLyricsDirtyChange} onCoversDirtyChange={onCoversDirtyChange} openEditor={openEditor} />}
   </section>;
 }
 
-function WorkbenchContent({ scopeQuery, scope, inventory, selected, select, notify, view, views, busy, onBusyChange, openEditor }: {
+function WorkbenchContent({ scopeQuery, scope, inventory, selected, select, notify, view, views, busy, onBusyChange, onLyricsDirtyChange, onCoversDirtyChange, openEditor }: {
   scopeQuery: string; scope?: "album" | "artist"; inventory: LyricsInventory; selected: Source[]; select: (ids: number[]) => void;
   notify: Notice; view: WorkbenchView; views: Set<WorkbenchView>; busy: boolean;
-  onBusyChange: (busy: boolean) => void; openEditor: () => void;
+  onBusyChange: (busy: boolean) => void; onLyricsDirtyChange: (dirty: boolean) => void; onCoversDirtyChange: (dirty: boolean) => void; openEditor: (confirmed?: boolean) => boolean;
 }) {
   const { t } = useI18n();
   const resource = useResource<Source[]>(`/library/scope?${scopeQuery}`, true, true);
@@ -109,8 +109,8 @@ function WorkbenchContent({ scopeQuery, scope, inventory, selected, select, noti
   }
   return <div className="workbench-content">
     <ResourceWarning error={resource.error} retry={resource.retry} />
-    {panel("lyrics", <><LyricsMaintenance inventory={inventory} scopeQuery={scopeQuery} scope={scope} notify={notify} /><ContentMaintenance kind="lyrics" sources={sources} notify={notify} refresh={refreshLyrics} busy={busy} onBusyChange={onBusyChange} openEditor={openEditor} /></>)}
-    {panel("covers", <ContentMaintenance kind="covers" sources={sources} notify={notify} refresh={resource.retry} busy={busy} onBusyChange={onBusyChange} openEditor={openEditor} />)}
+    {panel("lyrics", <><LyricsMaintenance inventory={inventory} scopeQuery={scopeQuery} scope={scope} notify={notify} /><ContentMaintenance kind="lyrics" sources={sources} notify={notify} refresh={refreshLyrics} busy={busy} onBusyChange={onBusyChange} onDirtyChange={onLyricsDirtyChange} openEditor={openEditor} /></>)}
+    {panel("covers", <ContentMaintenance kind="covers" sources={sources} notify={notify} refresh={resource.retry} busy={busy} onBusyChange={onBusyChange} onDirtyChange={onCoversDirtyChange} openEditor={openEditor} />)}
     {panel("issues", <QualityReview sources={sources} select={select} notify={notify} onBusyChange={onBusyChange} />)}
     {panel("loudness", <LoudnessMaintenance selected={selected} sources={sources} notify={notify} />)}
     {panel("suggestions", <section className="conversion-maintenance" aria-label={t("workbench.suggestions")}><div className="section-heading"><h3>{t("workbench.suggestions")}</h3><InfoHint>{t("workbench.conversionHint")}</InfoHint></div><dl className="conversion-summary">{["missing", "changed", "needs_rebuild", "failed"].map(state => <div key={state}><dt>{t(state === "failed" ? "quality.failed" : state === "missing" ? "workbench.unbuilt" : state === "changed" ? "workbench.changed" : "workbench.outdated")}</dt><dd>{sources.filter(source => source.status === state).length}</dd></div>)}</dl><div className="maintenance-actions"><BuildPreview selection={{ ids: sources.map(source => source.id) }} currentScope notify={notify} /><a href="/settings?section=encoding">{t("maintenance.scheduleLink")}</a></div></section>)}

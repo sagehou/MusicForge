@@ -247,6 +247,35 @@ test("individual lyric lines keep repeats and translations while editing and aud
   await expect(edit).toBeFocused();
 });
 
+test("unsaved lyric drafts require confirmation before closing or leaving", async ({ page }) => {
+  await mockAudition(page);
+  await page.route("**/api/library/91/lyrics/edit", route => route.fulfill({ json: { token: "edit", text: "[00:01.00]Original" } }));
+  await page.goto("/library?view=tracks");
+  const edit = page.locator("#lyrics-edit-trigger-91");
+  await edit.click();
+  const editor = page.locator(".lyrics-editor");
+  const text = editor.getByLabel("LRC text", { exact: true });
+  await text.fill("[00:01.00]Unsaved");
+  page.once("dialog", dialog => dialog.dismiss());
+  await text.press("Escape");
+  await expect(editor).toBeVisible();
+  await expect(text).toHaveValue("[00:01.00]Unsaved");
+  page.once("dialog", dialog => dialog.dismiss());
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page).toHaveURL(/\/library/);
+  await expect(text).toHaveValue("[00:01.00]Unsaved");
+  page.once("dialog", dialog => dialog.accept());
+  await text.press("Escape");
+  await expect(page.locator(".artifact-audition")).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  await edit.click();
+  await expect(editor.getByLabel("LRC text", { exact: true })).toHaveValue("[00:01.00]Original");
+  await text.fill("[00:01.00]Leave with navigation");
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test("existing lyrics require explicit association review and retain the preview on conflicts", async ({ page }) => {
   await mockAudition(page);
   const original = "[ti:愛這風雲]\n[00:01.000]愛這風雲 Love!\n";

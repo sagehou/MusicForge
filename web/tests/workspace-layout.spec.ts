@@ -66,6 +66,7 @@ test("browse and organize share filters, selection and drafts without starting m
   await expect(page).toHaveURL(/mode=organize/);
   await expect(organize).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".library-tool-actions")).toBeVisible();
+  await expect(page.locator(".library-scope-summary")).toContainText("Entire library");
   await expect(page.locator(".selection-bar")).toContainText("Selected: 1");
   await expect(page.getByLabel("Search library", { exact: true })).toHaveValue("Song 01");
   await expect(page).toHaveURL(/lyrics=needs_review/);

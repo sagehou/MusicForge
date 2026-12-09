@@ -75,7 +75,10 @@ function useLanguage() {
   const date = (value: number) => new Intl.DateTimeFormat(locale, {
     month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
   }).format(new Date(value * 1000));
-  return { locale, setLocale, t, status, kind, number, date, errorMessage };
+  const fullDate = (value: number) => new Intl.DateTimeFormat(locale, {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).format(new Date(value * 1000));
+  return { locale, setLocale, t, status, kind, number, date, fullDate, errorMessage };
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {

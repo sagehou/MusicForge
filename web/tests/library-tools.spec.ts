@@ -171,6 +171,9 @@ test("online cover preview shows dimensions and requires a separate save", async
   await expect(editor).toContainText("64 × 32 px");
   await expect(editor.getByRole("img", { name: "Output cover preview", exact: true })).toBeVisible();
   expect(writes).toBe(0);
+  page.once("dialog", dialog => dialog.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: "test-results/library-tools-cover-inline-phone.png", animations: "disabled" });

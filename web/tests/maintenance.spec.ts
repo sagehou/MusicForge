@@ -259,6 +259,7 @@ test("schedule and notifications share save, discard and secret controls", async
   await page.getByLabel("Prioritize tracks without an output", { exact: true }).check();
   await page.getByRole("tab", { name: "Integrations", exact: true }).click();
   await expect(page.getByRole("button", { name: "Send test notification", exact: true })).toBeDisabled();
+  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Discard changes", exact: true }).click();
   await page.getByRole("tab", { name: "Encoding", exact: true }).click();
   await expect(page.getByLabel("Enable a build window", { exact: true })).not.toBeChecked();
@@ -429,6 +430,9 @@ test("output cover correction previews a crop and sends an owned replacement exp
   await editor.getByLabel("Center crop to square", { exact: true }).check();
   await expect.poll(() => preview.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(32);
   expect(writes).toBe(0);
+  page.once("dialog", dialog => dialog.dismiss());
+  await editor.getByLabel("Center crop to square", { exact: true }).press("Escape");
+  await expect(editor).toBeVisible();
   await openWorkbench(page, "lyrics");
   await openWorkbench(page, "covers");
   await expect.poll(() => preview.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(32);

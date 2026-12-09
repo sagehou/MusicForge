@@ -10,7 +10,7 @@ import { InlineDetails } from "./inline-details";
 import { InfoHint } from "./info-hint";
 import { useRevealPreview } from "./use-reveal-preview";
 
-export function ArtworkEditor({ source, saved, close, returnFocusID, onBusyChange, panelID = `artwork-editor-${source.id}` }: { source: Source; saved: () => void; close: () => void; returnFocusID: string; panelID?: string; onBusyChange: (busy: boolean) => void }) {
+export function ArtworkEditor({ source, saved, close, returnFocusID, onBusyChange, onDirtyChange, panelID = `artwork-editor-${source.id}` }: { source: Source; saved: () => void; close: (confirmed?: boolean) => void; returnFocusID: string; panelID?: string; onBusyChange: (busy: boolean) => void; onDirtyChange: (dirty: boolean) => void }) {
   const { t, errorMessage } = useI18n();
   const [data, setData] = useState<{ token: string; override: boolean }>();
   const [file, setFile] = useState<File>();
@@ -19,6 +19,11 @@ export function ArtworkEditor({ source, saved, close, returnFocusID, onBusyChang
   const [image, setImage] = useState("");
   const [busy, setBusy] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const dirty = Boolean(file);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<Error>();
   const [attempt, setAttempt] = useState(0);
@@ -57,7 +62,7 @@ export function ArtworkEditor({ source, saved, close, returnFocusID, onBusyChang
   }, [file, crop, t]);
   async function save(reset = false) {
     setBusy(true); setError(undefined);
-    try { await api(`/library/${source.id}/artwork/edit`, reset ? "DELETE" : "PUT", { token: data?.token, ...(reset ? {} : { image: image.split(",")[1] }) }); onBusyChange(false); saved(); close(); requestAnimationFrame(() => document.getElementById(returnFocusID)?.focus()); }
+    try { await api(`/library/${source.id}/artwork/edit`, reset ? "DELETE" : "PUT", { token: data?.token, ...(reset ? {} : { image: image.split(",")[1] }) }); onBusyChange(false); onDirtyChange(false); saved(); close(true); requestAnimationFrame(() => document.getElementById(returnFocusID)?.focus()); }
     catch (err) { setError(err as Error); }
     finally { setBusy(false); }
   }

@@ -84,6 +84,7 @@ test("settings sections preserve drafts, reveal invalid controls, discard and sa
   await page.getByRole("tab", { name: "音乐库", exact: true }).click();
   await expect(page.getByLabel("音频源目录", { exact: true })).toHaveValue("/draft/source");
   await expectSaveActionsReachable();
+  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "放弃修改", exact: true }).click();
   await expect(page.getByLabel("音频源目录", { exact: true })).toHaveValue(settings.source);
   await expect(page.getByRole("button", { name: "保存设置", exact: true })).toBeDisabled();
@@ -112,6 +113,28 @@ test("settings sections preserve drafts, reveal invalid controls, discard and sa
   await dismiss.click();
   await expect(saveBar.getByRole("status")).toHaveCount(0);
   expect(writes).toHaveLength(1);
+});
+
+test("settings protect unsaved drafts on browser history and main navigation", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/dashboard", route => route.fulfill({ json: { source_count: 0, output_count: 0, ready_count: 0, failed_count: 0, rebuild_count: 0, expired_count: 0, online: true, codec: "opus", enabled: true, recent_build_ids: [] } }));
+  await page.route("**/api/jobs?*", route => route.fulfill({ json: { jobs: [], total: 0 } }));
+  await page.route("**/api/library", route => route.fulfill({ json: [] }));
+  await page.goto("/");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const source = page.getByLabel("Source audio directory", { exact: true });
+  await source.fill("/unsaved/source");
+  page.once("dialog", dialog => dialog.dismiss());
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings/);
+  await expect(source).toHaveValue("/unsaved/source");
+  page.once("dialog", dialog => dialog.dismiss());
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings/);
+  await expect(source).toHaveValue("/unsaved/source");
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("settings layouts in both themes and narrow viewports", async ({ page }) => {

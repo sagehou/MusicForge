@@ -21,7 +21,7 @@ export function Overview({ notify }: { notify: Notice }) {
   const [busy, setBusy] = useState(false);
   async function scan() {
     setBusy(true);
-    try { await api("/library/scan", "POST", {}); notify("notice.scan"); }
+    try { await api("/library/scan", "POST", {}); notify("notice.scan"); jobs.retry(); }
     catch (err) { notify(err as Error, true); } finally { setBusy(false); }
   }
   if (!data) return <><PageHeading><div><h1>{t("app.overview")}</h1></div></PageHeading><Loading error={error} retry={retry} /></>;
@@ -54,8 +54,16 @@ export function Overview({ notify }: { notify: Notice }) {
     { label: t("overview.sources"), value: data.source_count, icon: Disc3, path: "/library?view=tracks", tone: "sources" },
     { label: t("overview.outputs"), value: data.output_count, icon: Music2, path: "/library?view=tracks", tone: "outputs" },
     { label: t("overview.profileReady"), value: data.ready_count, icon: Check, path: "/library?view=tracks&status=ready", tone: "ready", track: number(data.source_count) },
-    { label: t("overview.attention"), value: attentionCount, icon: Clock3, path: "/library?view=tracks&sort=attention", tone: attentionCount > 0 ? "attention" : "neutral" },
   ];
+  const primaryAction = !data.online
+    ? { href: "/settings?section=library", label: t("overview.openSettings") }
+    : data.failed_count > 0
+      ? { href: "/library?view=tracks&status=failed", label: t("overview.reviewFailed") }
+      : data.rebuild_count > 0
+        ? { href: "/library?view=tracks&status=needs_rebuild", label: t("overview.reviewRebuild") }
+        : data.expired_count > 0
+          ? { href: "/library?view=tracks&status=expired", label: t("overview.reviewExpired") }
+          : { href: "/library", label: t("overview.viewLibrary") };
   const stateGlyph = { unchecked: Clock3, not_found: CircleSlash, instrumental: Music2, needs_review: CircleAlert, failed: CircleX } as const;
   return <div className="overview-page">
     <ResourceWarning error={error} retry={retry} />
@@ -64,8 +72,8 @@ export function Overview({ notify }: { notify: Notice }) {
         <h1>{t("app.overview")}</h1>
       </div>
       <div className="actions hero-actions">
-        <Button asChild><a href="/library">{t("overview.viewLibrary")}<ArrowRight size={15} /></a></Button>
-        <Button variant="outline" onClick={() => void scan()} disabled={busy || !data.enabled}>
+        <Button asChild><a href={primaryAction.href}>{primaryAction.label}<ArrowRight size={15} /></a></Button>
+        <Button variant="outline" onClick={() => void scan()} disabled={busy || !data.enabled} title={!data.enabled ? t("overview.scanDisabled") : undefined}>
           <RefreshCw size={15} className={busy ? "animate-spin" : ""} />
           {t("overview.scan")}
         </Button>
@@ -84,6 +92,14 @@ export function Overview({ notify }: { notify: Notice }) {
           </div>
         </a>)}
       </div>
+      <section className="overview-attention" aria-label={t("overview.attention")}>
+        <div className="section-heading"><h2>{t("overview.attention")}</h2>{attentionCount === 0 && <span className="attention-clean-badge"><Check size={12} />{t("overview.allGood")}</span>}</div>
+        <div className="attention-list">
+          {attention.map(item => <a key={item.state} href={`/library?view=tracks&status=${item.state}`}>
+            <Badge status={item.state} /><strong>{number(item.count)}</strong><ArrowRight size={14} />
+          </a>)}
+        </div>
+      </section>
       <section className="readiness-panel">
         <div className="readiness-header">
           <div className="completion-value">
@@ -117,7 +133,7 @@ export function Overview({ notify }: { notify: Notice }) {
             const title = activity?.title || source?.title || activity?.path || source?.path || (job && kind(job.kind));
             const artist = activity?.artist || source?.artist || t("library.unknownArtist");
             const album = activity?.album || source?.album || t("library.unknownAlbum");
-            return <div className="active-track" data-active={Boolean(activity)} key={`${job?.repair_id || job?.id || "recent"}:${source?.id ?? activity?.path}:${index}`}>
+            return <a className="active-track" data-active={Boolean(activity)} key={`${job?.repair_id || job?.id || "recent"}:${source?.id ?? activity?.path}:${index}`} href={job ? `/jobs?task=${encodeURIComponent(job.repair_id || job.id)}` : `/library?view=tracks&q=${encodeURIComponent(source?.path || title || "")}`}>
               <span className="active-track-artwork" aria-hidden="true">{source?.artwork_url ? <img src={source.artwork_url} alt="" loading="lazy" /> : <Music2 size={20} />}</span>
               <div className="active-track-main">
                 <div className="active-track-title" title={title}>{title}{activity && <span className="audio-eq-wave" aria-hidden="true"><i /><i /><i /><i /></span>}</div>
@@ -125,7 +141,7 @@ export function Overview({ notify }: { notify: Notice }) {
                 <small className="active-track-album" title={album}>{album}</small>
               </div>
               {job && activity && <strong className="active-track-percent">{number(Math.round(activity.phase === "convert" ? activity.percent : taskPercent(job)))}%</strong>}
-            </div>;
+            </a>;
           })}</div>
         </div> : <Empty title={t("overview.noBuilds")}><Button asChild variant="outline"><a href="/library">{t("overview.viewLibrary")}</a></Button></Empty>}
       </section>
@@ -196,19 +212,6 @@ export function Overview({ notify }: { notify: Notice }) {
             </div>
             <p>{errorMessage(data.storage_message)}</p>
           </>}</div>
-        </section>
-        <section className="panel overview-attention">
-          <div className="section-heading">
-            <h2>{t("overview.attention")}</h2>
-            {attentionCount === 0 && <span className="attention-clean-badge"><Check size={12} /> {t("overview.allGood")}</span>}
-          </div>
-          <div className="attention-list">
-            {attention.map(item => <a key={item.state} href={`/library?view=tracks&status=${item.state}`}>
-              <Badge status={item.state} />
-              <strong>{number(item.count)}</strong>
-              <ArrowRight size={14} />
-            </a>)}
-          </div>
         </section>
       </aside>
     </div>

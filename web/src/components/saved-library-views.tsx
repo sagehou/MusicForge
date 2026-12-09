@@ -68,9 +68,9 @@ export function SavedLibraryViews({ search, apply, disabled }: { search: string;
     if (write([...current.filter(item => item.name !== label), view])) setName("");
   }
   return <details className="saved-library-views">
-    <summary><Bookmark size={15} />{t("views.title", { count: views.length })}</summary>
+    <summary aria-label={t("views.title", { count: views.length })} title={t("views.title", { count: views.length })}><Bookmark size={15} /><span className="saved-view-label">{t("views.short")}</span><span className="saved-view-count" aria-hidden="true">{views.length}</span></summary>
     <div className="comparison-body">
-      <InfoHint>{t("views.hint")}</InfoHint>
+      <div className="saved-view-heading"><strong>{t("views.short")}</strong><InfoHint>{t("views.hint")}</InfoHint></div>
       <form className="actions" onSubmit={save}>
         <label className="field"><span className="field-label">{t("views.name")}</span><input value={name} maxLength={80} disabled={disabled} onChange={event => setName(event.target.value)} /></label>
         <Button size="sm" variant="outline" disabled={disabled || !name.trim() || views.length >= limit && !views.some(view => view.name === name.trim())}>{t(views.some(view => view.name === name.trim()) ? "views.replace" : "views.save")}</Button>

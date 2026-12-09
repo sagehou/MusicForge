@@ -1099,6 +1099,7 @@
   "error.migrationOwnership": "Migration output must be empty or belong to this MusicForge instance",
   "error.operationTagPolicy": "Maintenance undo conflict: tag correction policy changed; current files preserved",
   "views.title": "Saved views ({count})",
+  "views.short": "Views",
   "views.hint": "Save searches, filters and sorting in this browser. Switching views clears selected tracks.",
   "views.name": "View name",
   "views.save": "Save current view",

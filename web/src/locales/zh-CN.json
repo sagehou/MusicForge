@@ -1054,6 +1054,7 @@
   "error.migrationOwnership": "迁移输出库必须为空或属于当前 MusicForge 实例",
   "error.operationTagPolicy": "撤销冲突：标签修正策略已改变，保留当前文件",
   "views.title": "保存的视图（{count}）",
+  "views.short": "视图",
   "views.hint": "在当前浏览器保存搜索、筛选与排序。切换视图会清空已选歌曲。",
   "views.name": "视图名称",
   "views.save": "保存当前视图",

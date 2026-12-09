@@ -490,18 +490,18 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
       </div>}
 
       </div>
-      <SavedLibraryViews disabled={editorBusy || busy} search={new URLSearchParams({ view: scope.view, ...(scope.artist !== undefined ? { artist: scope.artist } : {}), ...(scope.album !== undefined ? { album: scope.album } : {}), q: query, status: filter, lyrics: lyricsFilter, lyrics_script: scriptFilter, sort }).toString()} apply={search => {
-        if (editorBusy || busy || !confirmEditorClose(true)) return;
-        setSelected(new Set()); setCoverID(undefined);
-        const params = new URLSearchParams(search);
-        if (organizing) params.set("mode", "organize");
-        history.pushState(null, "", `/library?${params}`);
-        window.dispatchEvent(new Event("url-changed"));
-        window.dispatchEvent(new Event("route-changed"));
-      }} />
       <div className="table-toolbar library-toolbar">
         <div className="library-display-actions">
 
+        <SavedLibraryViews disabled={editorBusy || busy} search={new URLSearchParams({ view: scope.view, ...(scope.artist !== undefined ? { artist: scope.artist } : {}), ...(scope.album !== undefined ? { album: scope.album } : {}), q: query, status: filter, lyrics: lyricsFilter, lyrics_script: scriptFilter, sort }).toString()} apply={search => {
+          if (editorBusy || busy || !confirmEditorClose(true)) return;
+          setSelected(new Set()); setCoverID(undefined);
+          const params = new URLSearchParams(search);
+          if (organizing) params.set("mode", "organize");
+          history.pushState(null, "", `/library?${params}`);
+          window.dispatchEvent(new Event("url-changed"));
+          window.dispatchEvent(new Event("route-changed"));
+        }} />
         <details className="library-options" data-filtered={filter !== "all" || lyricsFilter !== "all" || scriptFilter !== "all"} open={optionsOpen} onToggle={event => setOptionsOpen(event.currentTarget.open)} onChange={event => { if (event.target instanceof HTMLSelectElement) event.currentTarget.querySelector("summary")?.focus(); }} onKeyDown={event => { if (event.key === "Escape" && event.currentTarget.open) { event.preventDefault(); event.stopPropagation(); setOptionsOpen(false); event.currentTarget.querySelector("summary")?.focus(); } }}>
           <summary aria-label={t("library.options")} title={[t("library.options"), filter !== "all" ? statusLabel(filter) : "", lyricsFilter !== "all" ? t(`lyrics.state.${lyricsFilter}`) : "", scriptFilter !== "all" ? t(`lyrics.script.${scriptFilter}`) : ""].filter(Boolean).join(" · ")} onClick={event => { event.preventDefault(); setOptionsOpen(open => !open); }}><SlidersHorizontal size={17} /></summary>
           <div className="library-options-body">

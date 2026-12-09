@@ -18,7 +18,14 @@ test("saved library views preserve filters, update results and clear selections"
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/library?view=tracks&artist=Artist&status=ready&lyrics=failed&sort=attention&q=Track");
   const views = page.locator(".saved-library-views");
+  await expect(page.locator(".library-toolbar-box > .saved-library-views")).toHaveCount(0);
+  await expect(page.locator(".library-display-actions > .saved-library-views")).toBeVisible();
   await views.locator(":scope > summary").click();
+  const panel = views.locator(".comparison-body");
+  const panelBox = (await panel.boundingBox())!;
+  expect(panelBox.width).toBeLessThanOrEqual(340);
+  expect(panelBox.x).toBeGreaterThanOrEqual(0);
+  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(1440);
   await views.getByLabel("View name", { exact: true }).fill("Lyrics to retry");
   await views.getByRole("button", { name: "Save current view", exact: true }).click();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("musicforge.library.views") || "[]"));
@@ -35,6 +42,7 @@ test("saved library views preserve filters, update results and clear selections"
   await page.locator(".empty").getByRole("button", { name: "Clear filters", exact: true }).click();
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await expect(page.locator(".track-row")).toHaveCount(1);
+  await views.locator(":scope > summary").click();
   await views.getByRole("button", { name: "Lyrics to retry", exact: true }).click();
   await expect(page.getByRole("searchbox")).toHaveValue("Track");
   await expect(page.locator(".selection-bar")).toHaveCount(0);
@@ -50,6 +58,10 @@ test("saved library views preserve filters, update results and clear selections"
   await views.screenshot({ path: "test-results/saved-library-views-desktop.png", animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 }); await setPreference(page, "theme", "dark"); await setPreference(page, "language", "zh-CN");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await views.locator(":scope > summary").click();
+  const phonePanel = (await panel.boundingBox())!;
+  expect(phonePanel.x).toBeGreaterThanOrEqual(0);
+  expect(phonePanel.x + phonePanel.width).toBeLessThanOrEqual(390);
   await views.screenshot({ path: "test-results/saved-library-views-phone-dark.png", animations: "disabled" });
   await views.getByRole("button", { name: "删除保存的视图：Lyrics to retry", exact: true }).click();
   expect(await page.evaluate(() => localStorage.getItem("musicforge.library.views"))).toBe("[]");

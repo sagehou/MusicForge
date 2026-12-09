@@ -2511,7 +2511,7 @@ input[role="switch"]:checked::after { transform: translateX(20px); background: v
   .library-grid[data-density="compact"] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
   .library-grid[data-density="standard"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .library-grid[data-density="large"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .library-toolbar-box { display: grid; grid-template-columns: minmax(0, 1fr) 40px; }
+  .library-toolbar-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .library-toolbar-box > .library-navigation { grid-column: 1; grid-row: 1; }
   .library-toolbar-box > .library-toolbar { grid-column: 2; grid-row: 1; justify-self: end; }
   .library-toolbar-box > .search { grid-column: 1 / -1; grid-row: 2; min-width: 0; max-width: none; }

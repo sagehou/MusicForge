@@ -155,6 +155,7 @@ test("lyrics settings save thresholds, retain drafts and offer output-only inspe
   await page.screenshot({ path: "test-results/lyrics-maintenance-desktop-en.png", fullPage: true });
   await setPreference(page, "language", "zh-CN");
   await page.setViewportSize({ width: 320, height: 844 });
+  await page.locator(".lyrics-more-actions > summary").click();
   await expect(page.getByRole("button", { name: "批量繁转简", exact: true })).toBeVisible();
   await expect(page.getByRole("status", { name: "本次补齐进度", exact: true })).toContainText("已转换 1 · 跳过 2 · 失败 0");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

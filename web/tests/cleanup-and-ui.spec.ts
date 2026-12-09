@@ -299,7 +299,7 @@ for (const width of [1440, 390]) {
     }
     await page.getByRole("link", { name: "任务", exact: true }).click();
     await expect(page.locator(".task")).toHaveCount(5);
-    await expect(page.locator('.task-title > strong').first()).toHaveAttribute("title", /\d{4}/);
+    await expect(page.locator('.task-description > small').first()).toHaveAttribute("title", /\d{4}/);
     for (const group of await page.locator(".task-group").all()) {
       if (!await group.evaluate(node => (node as HTMLDetailsElement).open)) await group.locator(":scope > summary").click();
     }

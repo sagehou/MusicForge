@@ -130,7 +130,7 @@ test("task details expand in the page with keyboard access, result filters and p
   await expect(page).not.toHaveURL(/task=/);
   await expect(task.getByRole("button", { name: "Details", exact: true })).toBeFocused();
   await toggle.click();
-  await page.locator(".panel .filter-tabs").getByRole("button", { name: "Failed", exact: true }).click();
+  await page.getByLabel("Filter jobs by status", { exact: true }).selectOption("failed");
   await expect(page).not.toHaveURL(/task=/);
   await expect(details).toHaveCount(0);
 });

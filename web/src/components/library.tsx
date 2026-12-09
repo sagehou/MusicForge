@@ -534,7 +534,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     <div className="library-scope-summary">
       <div><span>{t("library.currentScope")}</span><strong dir="auto">{isAlbum ? album?.album || scope.album : scope.artist ? artist?.artist || scope.artist : t("library.scopeRoot")}</strong></div>
       <span>{t("library.scopeItems", { count: data.matched })}</span>
-      {selected.size > 0 && <span>{t("library.selected", { count: selected.size })}</span>}
+      {selected.size > 0 && <span>{t("library.scopeSelected", { count: selected.size })}</span>}
     </div>
     <div className="library-tool-actions" role="group" aria-label={t("library.tools")}>
       <Button id="playlist-tool-trigger" size="sm" variant="ghost" disabled={editorBusy} onClick={() => openTool("playlist", "playlist-tool-trigger")}><ListMusic size={15} />{t("playlist.title")}</Button>

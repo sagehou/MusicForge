@@ -1224,6 +1224,7 @@
   "library.currentScope": "Current scope",
   "library.scopeRoot": "Entire library",
   "library.scopeItems": "{count} items in the current list",
+  "library.scopeSelected": "{count} selected within this scope",
   "lyrics.matchDetails": "Match details for {title}",
   "lyrics.previewFirst": "Preview first candidate",
   "lyrics.startSearch": "Search for lyrics",

@@ -129,7 +129,7 @@ export function App() {
   }, [locked]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
-      document.querySelectorAll<HTMLDetailsElement>(".palette-menu[open], .heading-preferences[open], .lyrics-details[open], .info-hint[open], .library-options[open], .lyrics-more-actions[open], .selection-more[open], .saved-library-views[open]").forEach(menu => {
+      document.querySelectorAll<HTMLDetailsElement>(".palette-menu[open], .heading-preferences[open], .lyrics-details[open], .info-hint[open], .library-options[open], .lyrics-more-actions[open]").forEach(menu => {
         if (!menu.contains(event.target as Node)) menu.open = false;
       });
     };

@@ -1179,6 +1179,7 @@
   "library.currentScope": "当前范围",
   "library.scopeRoot": "整个音乐库",
   "library.scopeItems": "当前列表 {count} 项",
+  "library.scopeSelected": "当前范围已选择 {count} 首",
   "lyrics.matchDetails": "{title} 的匹配详情",
   "lyrics.previewFirst": "预览首个候选",
   "lyrics.startSearch": "搜索候选歌词",

@@ -321,7 +321,7 @@ for (const width of [1440, 390]) {
       const filters = page.getByLabel("按状态筛选任务", { exact: true });
       await expect(filters).toBeVisible();
       expect(await filters.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-      await expect(filters.locator("optgroup")).toHaveAttribute("label", ["进行中", "需处理", "历史"]);
+      expect(await filters.locator("optgroup").evaluateAll(nodes => nodes.map(node => node.getAttribute("label")))).toEqual(["进行中", "需处理", "历史"]);
       for (const button of await page.locator('.task-actions .ui-button:visible').all()) {
         const box = (await button.boundingBox())!;
         expect(box.width).toBeGreaterThanOrEqual(40);

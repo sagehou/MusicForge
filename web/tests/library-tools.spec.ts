@@ -111,6 +111,7 @@ test("fingerprint candidates only select tracks for human review", async ({ page
   await tool.getByRole("button", { name: "Compare current scope", exact: true }).click();
   await expect(tool).toContainText("Candidate groups in this scope: 1");
   await tool.getByRole("button", { name: "Select group 1 for review", exact: true }).click();
+  await expect(page).toHaveURL(/\/library/);
   await expect(page.getByLabel("Select Track 1", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Select Track 2", { exact: true })).toBeChecked();
   await expect(page.locator(".track-table tbody > tr.track-row")).toHaveCount(2);

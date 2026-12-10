@@ -190,6 +190,7 @@ export function Overview({ notify }: { notify: Notice }) {
             <h2><Wrench size={16} />{t("app.organize")}</h2>
             <Button asChild variant="ghost" size="sm"><a href="/organize">{t("organize.open")}<ArrowRight size={13} /></a></Button>
           </div>
+          <p className="organize-lede">{t("organize.description")}</p>
           <div className="organize-links">
             <a href="/organize#maintenance-workbench"><ScanSearch size={15} />{t("workbench.issues")}</a>
             <a href="/organize#maintenance-workbench"><ImageIcon size={15} />{t("workbench.covers")}</a>

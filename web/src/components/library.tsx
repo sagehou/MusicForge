@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useRef, useState, Fragment, memo } from "react";
 import { flushSync } from "react-dom";
-import { ArrowLeft, ChevronLeft, ChevronRight, Clock3, Copy, Info, Disc3, Fingerprint, Grid2X2, ListMusic, MoreHorizontal, Tags, List, Play, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Trash2, Wrench, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock3, Copy, Info, Disc3, Fingerprint, Grid2X2, ListMusic, MoreHorizontal, Tags, List, Play, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { api } from "../api";
 import { useI18n, type MessageKey } from "../i18n";
 import type { LyricsStatus, Source } from "../types";
@@ -291,14 +291,6 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     history.replaceState(null, "", `${organizing ? "/organize" : "/library"}${search ? `?${search}` : ""}${location.hash}`);
     window.dispatchEvent(new Event("url-changed"));
   }, [filter, lyricsFilter, scriptFilter, sort, query]);
-  function changeMode(next: boolean) {
-    if (!confirmEditorClose(true)) return;
-    setOrganizing(next);
-    // The shared workspace keeps filters and selection; only the path changes.
-    const hash = !next && ["#maintenance-workbench", "#library-comparison", "#lyrics-maintenance"].includes(location.hash) ? "" : location.hash;
-    history.pushState(null, "", `${next ? "/organize" : "/library"}${location.search}${hash}`);
-    window.dispatchEvent(new Event("url-changed"));
-  }
   function confirmEditorClose(includeMaintenance = false) {
     if (editorBusy) return false;
     const hasDirty = editorDirty || includeMaintenance && maintenanceDirty;
@@ -385,7 +377,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   }
   function reviewTracks(ids: number[]) {
     if (!clearDetails()) return;
-    setSelected(new Set(ids)); navigate({ ...scope, view: "tracks" }, undefined, true); changeMode(false); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0);
+    setSelected(new Set(ids)); navigate({ ...scope, view: "tracks" }, undefined, true); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0);
   }
   function changePage(next: number) { if (clearDetails()) setOffset(next); }
   function adjacent(id: number, direction: number, lyrics = false) {
@@ -466,10 +458,6 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   return <>
     <ResourceWarning error={error} retry={retry} />
     <PageHeading><div className="library-page-title"><h1 id="library-title" tabIndex={-1}>{t(organizing ? "app.organize" : "app.library")}</h1><span className="library-description">{organizing ? t("organize.description") : t("library.trackCount", { count: data.counts.tracks })}</span></div>
-      <div className="library-workspace-modes" role="group" aria-label={t("library.workspace")}>
-        <Button variant="ghost" aria-pressed={!organizing} disabled={editorBusy} onClick={() => changeMode(false)}><Disc3 size={16} />{t("library.modeBrowse")}</Button>
-        <Button variant="ghost" aria-pressed={organizing} disabled={editorBusy} onClick={() => changeMode(true)}><Wrench size={16} />{t("library.modeOrganize")}</Button>
-      </div>
       <div className="actions"><Button disabled={busy} onClick={() => void action("/library/scan", {}, "notice.scan")}><RefreshCw size={18} className={busy ? "animate-spin" : ""} />{t("library.scan")}</Button></div>
     </PageHeading>
     {expired > 0 && <div className="banner amber"><Clock3 size={20} /><div><strong>{t("library.expiredCount", { count: expired })}</strong></div><InfoHint>{t("library.expiredHint")}</InfoHint><Button variant="destructive" size="sm" disabled={busy} onClick={() => deleteSelected(true)}><Trash2 size={14} />{t("library.deleteExpired")}</Button></div>}

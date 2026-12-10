@@ -1220,14 +1220,14 @@
   "tags.open": "Edit tags",
   "playlist.create": "Create playlist",
   "fingerprint.open": "Find duplicates",
-  "library.workspace": "Library workspace",
-  "library.modeBrowse": "Browse",
-  "library.modeOrganize": "Organize",
   "organize.description": "Maintenance tools for lyrics, covers, source checks and conversion",
   "organize.open": "Open Organize",
   "library.currentScope": "Current scope",
   "library.scopeRoot": "Entire library",
-  "library.scopeItems": "{count} items in the current list",
+  "library.scopeItems": {
+    "one": "{count} item in the current list",
+    "other": "{count} items in the current list"
+  },
   "library.scopeSelected": "{count} selected within this scope",
   "lyrics.matchDetails": "Match details for {title}",
   "lyrics.previewFirst": "Preview first candidate",

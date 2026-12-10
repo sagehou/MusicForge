@@ -94,7 +94,7 @@ test("candidate review loads output audio on request, retries and stops on colla
   await openWorkbench(page, "lyrics");
   await expect(picker.getByLabel("Title or artist", { exact: true })).toHaveValue("Retained audition draft");
   await previewAudio.evaluate(node => (node as HTMLAudioElement).play());
-  await page.getByRole("button", { name: "Browse", exact: true }).click();
+  await page.locator('.sidebar nav a[href="/library"]').click();
   await expect.poll(() => previewAudio.evaluate(node => (node as HTMLAudioElement).paused)).toBe(true);
   await openWorkbench(page, "lyrics");
   await expect(picker.getByLabel("Title or artist", { exact: true })).toHaveValue("Retained audition draft");

@@ -56,15 +56,15 @@ test("browse and organize share filters, selection and drafts without starting m
   page.on("request", request => { if (request.method() !== "GET" && !request.url().includes("/selection")) writes.push(request.url()); });
   await page.goto("/library?view=tracks&lyrics=needs_review");
   await expect(page).toHaveTitle("Library · MusicForge");
-  const organize = page.getByRole("link", { name: "Organize", exact: true });
-  const browse = page.getByRole("button", { name: "Browse", exact: true });
-  await expect(browse).toHaveAttribute("aria-pressed", "true");
+  const organize = page.locator('.sidebar nav a[href="/organize"]');
+  const browse = page.locator('.sidebar nav a[href="/library"]');
+  await expect(browse).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".library-tool-actions")).toBeHidden();
   await page.getByLabel("Search library", { exact: true }).fill("Song 01");
   await page.getByLabel("Select Song 01", { exact: true }).check();
   await organize.click();
   await expect(page).toHaveURL(/organize/);
-  await expect(page.getByRole("button", { name: "Organize", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(organize).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".library-tool-actions")).toBeVisible();
   await expect(page.locator(".library-scope-summary")).toContainText("Entire library");
   await expect(page.locator(".selection-bar")).toContainText("Selected: 1");
@@ -80,7 +80,7 @@ test("browse and organize share filters, selection and drafts without starting m
   await browse.click();
   await expect(page).not.toHaveURL(/organize|#maintenance-workbench/);
   await page.reload();
-  await expect(browse).toHaveAttribute("aria-pressed", "true");
+  await expect(browse).toHaveAttribute("aria-current", "page");
   await page.setViewportSize({ width: 320, height: 844 });
   await setPreference(page, "language", "zh-CN");
   await setPreference(page, "theme", "dark");

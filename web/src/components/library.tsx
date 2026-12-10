@@ -534,7 +534,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     </div>
     {tool && tool.kind !== "tags" && <LibraryTools key={tool.kind} tool={tool.kind} scopeQuery={scopeParams.toString()} selected={chosen} select={reviewTracks} notify={notify} close={() => setTool(undefined)} returnFocusID={tool.trigger} onBusyChange={setEditorBusy} />}
     <div className="library-maintenance">
-      {!scope.artist && !isAlbum && <LibraryComparison counts={data.counts} notify={notify} />}
+      {organizing && !scope.artist && !isAlbum && <LibraryComparison counts={data.counts} notify={notify} />}
       <MaintenanceWorkbench active={organizing} revision={maintenanceRevision} scopeQuery={scopeParams.toString()} scope={isAlbum ? "album" : scope.artist ? "artist" : undefined} inventory={data.lyrics} selected={chosen} notify={notify} select={reviewTracks} busy={editorBusy} onBusyChange={setEditorBusy} onLyricsDirtyChange={setMaintenanceLyricsDirty} onCoversDirtyChange={setMaintenanceCoversDirty} openEditor={clearDetails} />
     </div>
     </div>

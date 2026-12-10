@@ -42,7 +42,10 @@ export async function openSelectionActions(page: Page) {
 }
 
 export async function openWorkbench(page: Page, view: "lyrics" | "covers" | "issues" | "loudness" | "suggestions" | "history" | "storage" = "lyrics") {
-  if (!await page.locator("#maintenance-workbench").isVisible()) await page.locator('.sidebar nav a[href="/organize"]').click();
+  if (!await page.locator("#maintenance-workbench").isVisible()) {
+    if (new URL(page.url()).pathname === "/organize") await page.reload();
+    else await page.locator('.sidebar nav a[href="/organize"]').click();
+  }
   await expect(page.locator("#maintenance-workbench")).toBeVisible();
   await page.locator(`#workbench-${view}`).click();
   await expect(page.locator(`#workbench-panel-${view}`)).toBeVisible();

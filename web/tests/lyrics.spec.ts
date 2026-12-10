@@ -442,9 +442,9 @@ test("lyrics selection, background progress, stop and bilingual mobile UI", asyn
   await page.getByRole("button", { name: "Stop lyrics search", exact: true }).click();
   await expect(page.locator(".lyrics-panel")).toContainText("Lyrics search stopped");
   expect(autoSearch).toBe(false);
-  await page.getByRole("button", { name: "Fill lyrics for all artifacts", exact: true }).click();
+  await page.getByRole("button", { name: "Fill album lyrics", exact: true }).click();
   await expect.poll(() => requests.length).toBe(2);
-  expect(requests.at(-1)).toEqual({ all: true, refresh: false });
+  expect(requests.at(-1)).toEqual({ ids: [1], refresh: false });
   await page.getByRole("button", { name: "Stop lyrics search", exact: true }).click();
   await page.goto("/library?view=albums&artist=Artist&album=Artist%2FAlbum");
   await page.locator(".lyrics-details > summary").click();

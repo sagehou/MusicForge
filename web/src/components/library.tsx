@@ -205,10 +205,6 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   useEffect(() => {
     const back = () => {
       const nextOrganizing = organizingLibrary();
-      if (nextOrganizing !== organizing) {
-        if (maintenanceDirtyRef.current) { setMaintenanceRevision(value => value + 1); setMaintenanceLyricsDirty(false); setMaintenanceCoversDirty(false); }
-        setTool(undefined); setCoverID(undefined);
-      }
       reviewRequest.current++; stepRequest.current++; standaloneOrderLoaded.current = false; navigation.current++; transition.current?.skipTransition();
       setScope(readScope()); setOrganizing(nextOrganizing);
       const params = new URLSearchParams(location.search); setFilter(params.get("status") || "all"); setLyricsFilter((params.get("lyrics") || "all") as LyricsMatchState | "all"); setScriptFilter(readScriptFilter()); setSort(params.get("sort") === "attention" ? "attention" : "name"); setQuery(params.get("q") || ""); setOffset(0); setDetailID(undefined); setAuditionID(undefined); setLyricsID(lyricsPageTrack()); setOptionsOpen(false); setLyricsOrder([]); setEditorDirty(false);
@@ -252,7 +248,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     try { await api(path, "POST", body); notify(message); setSelected(new Set()); retry(); }
     catch (err) { notify(err as Error, true); } finally { setBusy(false); }
   }
-  function navigate(next: Scope, origin?: HTMLElement, confirmed = false) {
+  function navigate(next: Scope, origin?: HTMLElement, confirmed = false, targetOrganizing = organizing) {
     if (!confirmed && !confirmEditorClose(true)) return;
     reviewRequest.current++; stepRequest.current++; setLyricsOrder([]);
     setDetailID(undefined); setLyricsID(undefined); setAuditionID(undefined); setCoverID(undefined); setTool(undefined);
@@ -377,7 +373,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   }
   function reviewTracks(ids: number[]) {
     if (!clearDetails()) return;
-    setSelected(new Set(ids)); navigate({ ...scope, view: "tracks" }, undefined, true); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0);
+    setSelected(new Set(ids)); setOrganizing(false); navigate({ ...scope, view: "tracks" }, undefined, true, false); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0);
   }
   function changePage(next: number) { if (clearDetails()) setOffset(next); }
   function adjacent(id: number, direction: number, lyrics = false) {

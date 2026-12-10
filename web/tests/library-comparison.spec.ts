@@ -93,7 +93,7 @@ test("file comparison explains count differences and queues only selected direct
   await page.screenshot({ path: "test-results/approved-actual-compare-390-light.png", animations: "disabled" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const trigger = page.locator("#library-comparison > summary");
-  await expect(page.getByRole("heading", { name: "音乐库", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "整理", exact: true })).toBeVisible();
   await expect(page.locator(".library-toolbar-box")).toBeVisible();
   await trigger.click();
   await expect(page.locator(".library-toolbar-box")).toBeVisible();

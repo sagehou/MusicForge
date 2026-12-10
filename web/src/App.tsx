@@ -147,7 +147,15 @@ export function App() {
     if (!link || link.target || link.hasAttribute("download") || link.getAttribute("aria-disabled") === "true") return;
     const url = new URL(link.href);
     if (url.origin !== location.origin || !["/", "/library", "/organize", "/jobs", "/settings"].includes(url.pathname) || link.getAttribute("href")?.startsWith("#")) return;
-    event.preventDefault(); navigate(url.pathname + url.search + url.hash);
+    // Library and Organize share one mounted workspace; only the URL changes.
+    const libraryPair = ["/library", "/organize"].includes(url.pathname) && ["/library", "/organize"].includes(page);
+    if (!libraryPair) { event.preventDefault(); navigate(url.pathname + url.search + url.hash); return; }
+    if (!confirmLeave()) return;
+    event.preventDefault();
+    history.pushState(null, "", url.pathname + url.search + url.hash);
+    currentURL.current = location.pathname + location.search + location.hash;
+    setPage(url.pathname);
+    window.dispatchEvent(new Event("route-changed"));
   }
   if (!me) return <div className="auth-layout"><AppearanceControls /><Loading error={authError} />{authError && <Button onClick={() => void loadMe()}>{t("app.reconnect")}</Button>}</div>;
   if (!me.authenticated) return <Auth me={me} done={loadMe} recoveryError={authError} />;
@@ -170,7 +178,7 @@ export function App() {
       </a></div>
     </aside>
     <main className="main" id="main-content" tabIndex={-1}>
-      <div className="page-content"><ResourceWarning error={authError} retry={() => void loadMe()} />{page === "/library" ? <Library notify={notify} onDirtyChange={onDirtyChange} /> : page === "/organize" ? <Library organize notify={notify} onDirtyChange={onDirtyChange} /> : page === "/jobs" ? <Jobs notify={notify} /> : page === "/settings" ? <SettingsPage me={me} notify={notify} logout={logout} notification={notification} onDirtyChange={onDirtyChange} /> : <Overview notify={notify} />}</div>
+      <div className="page-content"><ResourceWarning error={authError} retry={() => void loadMe()} />{page === "/library" || page === "/organize" ? <Library notify={notify} onDirtyChange={onDirtyChange} /> : page === "/jobs" ? <Jobs notify={notify} /> : page === "/settings" ? <SettingsPage me={me} notify={notify} logout={logout} notification={notification} onDirtyChange={onDirtyChange} /> : <Overview notify={notify} />}</div>
     </main>
     {page !== "/settings" && notification}
   </div>{locked && <div className="session-dialog" role="dialog" aria-modal="true" aria-label={t("auth.expired")} onKeyDown={event => {

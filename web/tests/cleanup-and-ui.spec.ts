@@ -261,11 +261,11 @@ for (const width of [1440, 390]) {
       for (const [screenWidth, screenHeight, language] of [[1366, 768, "zh-CN"], [1280, 720, "zh-CN"], [1101, 768, "en"], [1024, 768, "zh-CN"], [768, 1024, "zh-CN"], [1280, 720, "en"]] as const) {
         await page.setViewportSize({ width: screenWidth, height: screenHeight });
         await setPreference(page, "language", language);
-        const cards = await page.locator(".lyrics-summary, .storage-summary").all();
+        const cards = await page.locator(".lyrics-summary, .storage-summary, .organize-summary").all();
         const boxes = await Promise.all(cards.map(card => card.boundingBox()));
         expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1);
         expect(Math.max(...boxes.map(box => box!.y + box!.height)) - Math.min(...boxes.map(box => box!.y + box!.height))).toBeLessThanOrEqual(1);
-        for (const card of await page.locator(".readiness-panel, .recent-panel, .lyrics-summary, .storage-summary").all()) {
+        for (const card of await page.locator(".readiness-panel, .recent-panel, .lyrics-summary, .storage-summary, .organize-summary").all()) {
           expect(await card.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
         }
         for (const row of await page.locator(".job-row").all()) {

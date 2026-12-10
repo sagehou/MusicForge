@@ -940,6 +940,7 @@ input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible
 /* Bottom cards: Lyrics, Storage, Organize */
 .lyrics-summary, .storage-summary, .organize-summary {
   grid-column: span 4;
+  align-self: start;
   min-width: 0;
   margin: 0;
   padding: var(--overview-padding);
@@ -1225,7 +1226,7 @@ input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible
 @media (min-width: 601px) {
   .overview-page > .page-heading { min-height: 64px; padding-block: 18px 6px; }
   .readiness-panel { min-height: 324px; }
-  .lyrics-summary, .storage-summary, .organize-summary { min-height: 232px; }
+  .lyrics-summary, .storage-summary, .organize-summary { min-height: 232px; height: 232px; }
   .overview-page .attention-list { justify-content: center; gap: 4px; }
   .overview-page .attention-list > a { min-height: 36px; }
 }

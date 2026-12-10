@@ -71,7 +71,7 @@ test("playlists preview broken paths, save mappings and refresh output extension
   await editor.getByLabel("Playlist name", { exact: true }).fill("Favorites");
   await page.getByRole("button", { name: "Browse", exact: true }).click();
   await expect(editor).toBeHidden();
-  await page.getByRole("link", { name: "Organize", exact: true }).click();
+  await page.getByRole("button", { name: "Organize", exact: true }).click();
   await expect(editor.getByLabel("Playlist name", { exact: true })).toHaveValue("Favorites");
   await page.getByLabel("Search library", { exact: true }).focus();
   await page.keyboard.press("Escape");

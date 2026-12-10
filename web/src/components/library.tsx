@@ -537,7 +537,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
       </div>}
 
       </div>
-    {organizing && <div className="library-organize">
+    <div className="library-organize" hidden={!organizing}>
     <div className="library-scope-summary">
       <div><span>{t("library.currentScope")}</span><strong dir="auto">{isAlbum ? album?.album || scope.album : scope.artist ? artist?.artist || scope.artist : t("library.scopeRoot")}</strong></div>
       <span>{t("library.scopeItems", { count: data.matched })}</span>

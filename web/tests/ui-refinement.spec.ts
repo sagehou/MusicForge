@@ -266,7 +266,7 @@ test("large library returns instantly from memory, revalidates with 304 and clea
   hold = true;
   await page.goBack();
   await expect.poll(() => reads).toBe(2);
-  // Back on the library page the same query is visible while revalidation is blocked.
+  // The same query is visible while revalidation is deliberately blocked.
   await expect(page.locator(".library-group")).toHaveCount(50);
   await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
   expect(conditionals[1]).toBe('W/"library-test-1"');

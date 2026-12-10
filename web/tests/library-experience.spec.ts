@@ -146,7 +146,6 @@ test("album and artist lyrics actions use all playable tracks in their scope, in
   await page.getByRole("button", { name: "Fill album lyrics", exact: true }).click();
   await expect.poll(() => searches.length).toBe(1);
   expect(searches[0]).toEqual({ ids: album.slice(0, 63).map(source => source.id), refresh: false });
-  await page.locator('.sidebar nav a[href="/library"]').click();
   await page.getByLabel("Select Song 01", { exact: true }).check();
   await page.getByRole("button", { name: "Fill lyrics for selected artifacts", exact: true }).click();
   await expect.poll(() => searches.length).toBe(2);
@@ -178,7 +177,6 @@ test("aligned records show all songs with shared filters, pagination, batch lyri
   await page.goto("/library");
   await openLyricsMaintenance(page);
   await expect(page.getByRole("button", { name: "Fill lyrics for all artifacts", exact: true })).toBeVisible();
-  await page.locator('.sidebar nav a[href="/library"]').click();
   await page.getByRole("button", { name: /^All songs/ }).click();
   await expect(page).toHaveURL(/view=tracks/);
   const rows = page.locator(".track-table tbody > tr");

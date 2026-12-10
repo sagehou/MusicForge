@@ -224,6 +224,7 @@ test("maintenance workbench previews before queueing and preserves scope on phon
   await workbench.getByRole("button", { name: "Identical source file hashes 2", exact: true }).click();
   await expect(page.locator(".selection-bar")).toHaveCount(0);
   await workbench.getByRole("button", { name: "View track", exact: true }).first().click();
+  await expect(page.locator(".selection-bar")).toContainText("Selected: 1");
   await expect(page).not.toHaveURL(/organize/);
   await expect(page.locator(".track-table tbody > tr.track-row")).toHaveCount(2);
   await openWorkbench(page, "loudness");

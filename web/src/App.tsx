@@ -112,12 +112,14 @@ export function App() {
     const timer = setInterval(visible, 30 * 60 * 1000);
     window.addEventListener("popstate", pop, true); window.addEventListener("session-expired", expired);
     window.addEventListener("url-changed", url);
+    window.addEventListener("route-changed", url);
     window.addEventListener("session-updated", updated); window.addEventListener("pageshow", restored);
     document.addEventListener("visibilitychange", visible);
     return () => {
       clearInterval(timer);
       window.removeEventListener("popstate", pop, true); window.removeEventListener("session-expired", expired);
       window.removeEventListener("url-changed", url);
+      window.removeEventListener("route-changed", url);
       window.removeEventListener("session-updated", updated); window.removeEventListener("pageshow", restored);
       document.removeEventListener("visibilitychange", visible);
     };

@@ -205,7 +205,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   useEffect(() => {
     const back = (event?: Event) => {
       const detail = (event as CustomEvent<{ url?: string }> | undefined)?.detail;
-      const target = detail?.url ? new URL(detail.url) : undefined;
+      const target = detail?.url ? new URL(detail.url, location.origin) : undefined;
       const nextOrganizing = target ? target.pathname === "/organize" || target.searchParams.get("mode") === "organize" || ["#maintenance-workbench", "#library-comparison", "#lyrics-maintenance"].includes(target.hash) : organizingLibrary();
       reviewRequest.current++; stepRequest.current++; standaloneOrderLoaded.current = false; navigation.current++; transition.current?.skipTransition();
       setScope(readScope()); setOrganizing(nextOrganizing);

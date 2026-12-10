@@ -176,7 +176,7 @@ export function Overview({ notify }: { notify: Notice }) {
             </div>
             {lyricIssues && lyricIssues.length > 0 && <div className="lyrics-breakdown">{lyricIssues.map(item => {
               const Glyph = stateGlyph[item.state];
-              return <a className="lyrics-state-row" key={item.state} href={`/organize?view=tracks&lyrics=${item.state}`}>
+              return <a className="lyrics-state-row" key={item.state} href={`/library?view=tracks&lyrics=${item.state}`}>
                 <Glyph size={14} data-tone={item.state} aria-hidden="true" />
                 <span className="lyrics-state-label">{t(`lyrics.state.${item.state}`)}</span>
                 <strong>{number(item.count)}</strong>

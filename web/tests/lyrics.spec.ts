@@ -328,6 +328,7 @@ test("lyrics filters compose with audio status and library coverage survives new
   await expect(inventory).toHaveAccessibleName("Library lyrics status");
   await expect(inventory).toContainText("Library checked 6/7 tracks");
   await expect(inventory.locator(".lyrics-inventory dd")).toHaveText(["2", "1", "1", "1", "1", "1"]);
+  await page.locator('.sidebar nav a[href="/library"]').click();
   const lyricsFilter = page.getByLabel("Filter by lyrics status", { exact: true });
   await openLibraryOptions(page);
   await lyricsFilter.selectOption("failed");
@@ -456,6 +457,9 @@ test("lyrics selection, background progress, stop and bilingual mobile UI", asyn
   await openLyricsMaintenance(page);
   await expect(page.getByRole("link", { name: "查看后台歌词任务", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "补齐本专辑歌词", exact: true })).toBeDisabled();
+  // The per-track lyric state lives on the library page, not under Organize.
+  await page.locator('.sidebar nav a[href="/library"]').click();
+  await page.locator(".lyrics-details > summary").click();
   await expect(page.locator(".lyrics-track")).toContainText("未找到");
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

@@ -67,7 +67,9 @@ test("browse and organize share filters, selection and drafts without starting m
   await expect(organize).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".library-tool-actions")).toBeVisible();
   await expect(page.locator(".library-scope-summary")).toContainText("Entire library");
-  await expect(page.locator(".selection-bar")).toContainText("Selected: 1");
+  // Organize no longer renders the track list, so its page-level selection bar is absent.
+  await expect(page.locator(".track-table")).toHaveCount(0);
+  await expect(page.locator(".selection-bar")).toHaveCount(0);
   await expect(page.getByLabel("Search library", { exact: true })).toHaveValue("Song 01");
   await expect(page).toHaveURL(/lyrics=needs_review/);
   await openWorkbench(page, "covers");

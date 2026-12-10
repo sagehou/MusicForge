@@ -152,7 +152,7 @@ export function App() {
     if (!libraryPair) { event.preventDefault(); navigate(url.pathname + url.search + url.hash); return; }
     if (!confirmLeave()) return;
     event.preventDefault();
-    const search = url.search || location.search;
+    const search = url.search || (url.pathname !== page && !url.hash ? location.search : "");
     history.pushState(null, "", url.pathname + search + url.hash);
     currentURL.current = location.pathname + location.search + location.hash;
     setPage(url.pathname);

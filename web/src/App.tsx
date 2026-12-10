@@ -104,7 +104,11 @@ export function App() {
     const updated = (event: Event) => acceptSession((event as CustomEvent<Me>).detail);
     const visible = () => { if (document.visibilityState === "visible") void loadMe(); };
     const restored = (event: PageTransitionEvent) => { if (event.persisted) visible(); };
-    const url = () => { currentURL.current = location.pathname + location.search + location.hash; };
+    const url = () => {
+      currentURL.current = location.pathname + location.search + location.hash;
+      // Keep the routed page in sync when a page updates the URL in place.
+      setPage(location.pathname);
+    };
     const timer = setInterval(visible, 30 * 60 * 1000);
     window.addEventListener("popstate", pop, true); window.addEventListener("session-expired", expired);
     window.addEventListener("url-changed", url);

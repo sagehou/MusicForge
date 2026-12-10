@@ -260,7 +260,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     if (lyricsFilter !== "all") params.set("lyrics", lyricsFilter);
     if (scriptFilter !== "all") params.set("lyrics_script", scriptFilter);
     if (sort !== "name") params.set("sort", sort);
-    history.pushState(null, "", `${organizing ? "/organize" : "/library"}?${params}`);
+    history.pushState(null, "", `${targetOrganizing ? "/organize" : "/library"}?${params}`);
     window.dispatchEvent(new Event("url-changed"));
     transition.current?.skipTransition();
     const revision = ++navigation.current;

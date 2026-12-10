@@ -218,9 +218,11 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     if (auditionID && data && !pending && (!data.active?.output_present || !data.active.output)) setAuditionID(undefined);
   }, [data, auditionID, pending]);
   useEffect(() => {
-    const frame = requestAnimationFrame(() => document.getElementById("library-title")?.focus());
+    const frame = requestAnimationFrame(() => {
+      if (!document.activeElement?.closest(".track-details")) document.getElementById("library-title")?.focus();
+    });
     return () => cancelAnimationFrame(frame);
-  }, [scope.view, scope.artist, scope.album]);
+  }, [organizing, scope.view, scope.artist, scope.album]);
 
   useEffect(() => {
     if (standalone && data && !standaloneOrderLoaded.current) {
@@ -304,7 +306,8 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   function toggle(ids: number[], checked: boolean) {
     setSelected(old => { const next = new Set(old); ids.forEach(id => checked ? next.add(id) : next.delete(id)); return next; });
   }
-  if (!data) return error ? <><PageHeading><div><h1>{t("app.library")}</h1></div></PageHeading><Loading error={error} retry={retry} /></> : <div className="library-loading" role="status" aria-label={t("app.loading")}>
+  if (!data && (organizing || error)) return <><PageHeading><div><h1 id="library-title" tabIndex={-1}>{t(organizing ? "app.organize" : "app.library")}</h1></div></PageHeading><Loading error={error} retry={retry} /></>;
+  if (!data) return <div className="library-loading" role="status" aria-label={t("app.loading")}>
     <PageHeading><div><h1>{t("app.library")}</h1></div></PageHeading>
     <div className="skeleton-toolbar" aria-hidden="true" />
     <div className="library-groups" aria-hidden="true">{Array.from({ length: 10 }, (_, index) => <div className="skeleton-card" key={index}><div /><span /><span /></div>)}</div>
@@ -373,7 +376,14 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   }
   function reviewTracks(ids: number[]) {
     if (!clearDetails()) return;
-    setSelected(new Set(ids)); setOrganizing(false); navigate({ ...scope, view: "tracks" }, undefined, true, false); setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); setOffset(0);
+    setSelected(new Set(ids));
+    setOrganizing(false);
+    navigate({ ...scope, view: "tracks" }, undefined, true, false);
+    setFilter("all");
+    setLyricsFilter("all");
+    setScriptFilter("all");
+    setQuery("");
+    if (ids.length === 1) setDetailID(ids[0]);
   }
   function changePage(next: number) { if (clearDetails()) setOffset(next); }
   function adjacent(id: number, direction: number, lyrics = false) {
@@ -451,19 +461,25 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
       {source?.output_present && source.output ? <LyricsPicker standalone key={`${source.id}:${source.output}`} onBusyChange={setEditorBusy} source={source} notify={notify} close={clearDetails} saved={(lyrics, advance) => saveLyrics(source, lyrics, advance)} previous={adjacent(source.id, -1, true) ? () => step(adjacent(source.id, -1, true), true) : undefined} next={adjacent(source.id, 1, true) ? () => step(adjacent(source.id, 1, true), true) : undefined} /> : <Empty title={t("lyrics.trackUnavailable")}><Button asChild variant="outline"><a href={pickerHref()}>{t("lyrics.returnToLibrary")}</a></Button></Empty>}
     </div>;
   }
+  const breadcrumbs = (scope.artist || isAlbum) && <nav className="library-breadcrumbs" aria-label={t(organizing ? "library.currentScope" : "library.hierarchy")}>
+    <button onClick={() => navigate({ view: scope.view })} aria-current={!scope.artist && !isAlbum ? "page" : undefined}>{t(organizing ? "library.scopeRoot" : scope.view === "artists" ? "library.artists" : "library.albums")}</button>
+    {scope.artist && <><ChevronRight size={14} />{organizing && !isAlbum ? <span dir="auto" aria-current="page">{artist.artist || scope.artist}</span> : <button dir="auto" onClick={() => navigate({ view: scope.view, artist: scope.artist })} aria-current={!isAlbum ? "page" : undefined}>{artist.artist || scope.artist}</button>}</>}
+    {isAlbum && <><ChevronRight size={14} /><span dir="auto" aria-current="page">{album.album || scope.album}</span></>}
+  </nav>;
+  const browseParams = new URLSearchParams(location.search);
+  browseParams.delete("mode");
+  const browseSearch = browseParams.toString();
+  const browseHref = `/library${browseSearch ? `?${browseSearch}` : ""}`;
+  const scopeCount = scope.artist || isAlbum ? data.scope.count : totals.tracks;
   return <>
     <ResourceWarning error={error} retry={retry} />
-    <PageHeading><div className="library-page-title"><h1 id="library-title" tabIndex={-1}>{t(organizing ? "app.organize" : "app.library")}</h1><span className="library-description">{organizing ? t("organize.description") : t("library.trackCount", { count: data.counts.tracks })}</span></div>
+    <PageHeading><div className="library-page-title"><h1 id="library-title" tabIndex={-1}>{t(organizing ? "app.organize" : "app.library")}</h1>{!organizing && <span className="library-description">{t("library.trackCount", { count: totals.tracks })}</span>}</div>
       <div className="actions"><Button disabled={busy} onClick={() => void action("/library/scan", {}, "notice.scan")}><RefreshCw size={18} className={busy ? "animate-spin" : ""} />{t("library.scan")}</Button></div>
     </PageHeading>
     {expired > 0 && <div className="banner amber"><Clock3 size={20} /><div><strong>{t("library.expiredCount", { count: expired })}</strong></div><InfoHint>{t("library.expiredHint")}</InfoHint><Button variant="destructive" size="sm" disabled={busy} onClick={() => deleteSelected(true)}><Trash2 size={14} />{t("library.deleteExpired")}</Button></div>}
     {removable > 0 && <div className="library-cleanup"><Trash2 size={17} /><div><strong>{t("library.removableCount", { count: removable })}</strong></div><InfoHint>{t("library.forgetHint")}</InfoHint><Button variant="outline" size="sm" disabled={busy} onClick={() => void forget([], true)}>{t("library.forgetAll")}</Button></div>}
-    {(scope.artist || isAlbum) && <nav className="library-breadcrumbs" aria-label={t("library.hierarchy")}>
-      <button onClick={() => navigate({ view: scope.view })} aria-current={!scope.artist ? "page" : undefined}>{t(scope.view === "artists" ? "library.artists" : "library.albums")}</button>
-      {scope.artist && <><ChevronRight size={14} /><button onClick={() => navigate({ view: scope.view, artist: scope.artist })} aria-current={!isAlbum ? "page" : undefined}>{artist?.artist || scope.artist}</button></>}
-      {isAlbum && <><ChevronRight size={14} /><span aria-current="page">{album?.album || scope.album}</span></>}
-    </nav>}
-    {isAlbum && <section className="album-summary">
+    {!organizing && breadcrumbs}
+    {!organizing && isAlbum && <section className="album-summary">
       <button id="album-artwork-trigger" className="album-cover-edit" disabled={editorBusy || !data.context_source} onClick={() => data.context_source && openArtwork(data.context_source.id, "album-artwork-trigger")} aria-label={t("coverEdit.title")}><Cover tracks={data.scope.covers} name={album?.album || t("library.unknownAlbum")} transition /><span>{t("coverEdit.title")}</span></button>
       <div><Button variant="ghost" size="sm" onClick={() => navigate({ view: scope.view, artist: scope.artist })}><ArrowLeft size={14} />{t("library.backToAlbums")}</Button>
         <h2>{album?.album || t("library.unknownAlbum")}</h2><p>{album?.artist || t("library.unknownArtist")}</p>
@@ -472,9 +488,9 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
         </div>
       </div>
     </section>}
-    {coverID && coverTrigger === "album-artwork-trigger" && known.has(coverID) && <ArtworkEditor key={coverID} source={known.get(coverID)!} saved={retry} close={clearDetails} returnFocusID={coverTrigger} onBusyChange={setEditorBusy} onDirtyChange={setEditorDirty} />}
-    <section className={`library-surface ${isAlbum ? "album-library" : ""}`} aria-busy={pending}>
-      <div className="library-toolbar-box">
+    {!organizing && coverID && coverTrigger === "album-artwork-trigger" && known.has(coverID) && <ArtworkEditor key={coverID} source={known.get(coverID)!} saved={retry} close={clearDetails} returnFocusID={coverTrigger} onBusyChange={setEditorBusy} onDirtyChange={setEditorDirty} />}
+    <section className={`library-surface ${isAlbum && !organizing ? "album-library" : ""}`} aria-busy={pending}>
+      {!organizing && <div className="library-toolbar-box">
       <div className="library-navigation">{!scope.artist && <div className="segmented" role="group" aria-label={t("library.browse")}>
         <button aria-pressed={scope.view === "albums"} onClick={() => navigate({ view: "albums" })}>{t("library.albums")}<span className="count">{number(totals.albums)}</span></button>
         <button aria-pressed={scope.view === "tracks"} onClick={() => navigate({ view: "tracks" })}>{t("library.allTracks")}<span className="count">{number(data.counts.tracks)}</span></button>
@@ -520,13 +536,13 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
         <button disabled={editorBusy} className="clear-filters" onClick={() => updateFilter(() => { setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); })}>{t("library.clearFilters")}</button>
       </div>}
 
-      </div>
+      </div>}
     <div className="library-organize" hidden={!organizing}>
-    <div className="library-scope-summary">
-      <div><span>{t("library.currentScope")}</span><strong dir="auto">{isAlbum ? album?.album || scope.album : scope.artist ? artist?.artist || scope.artist : t("library.scopeRoot")}</strong></div>
-      <span>{t("library.scopeItems", { count: data.matched })}</span>
-      {selected.size > 0 && <span>{t("library.scopeSelected", { count: selected.size })}</span>}
-    </div>
+    {organizing && <div className="library-scope-summary">
+      <div>{breadcrumbs || <strong>{t("library.scopeRoot")}</strong>}<span>{t("library.trackCount", { count: scopeCount })}</span></div>
+      {selected.size > 0 && <span>{t("library.selected", { count: selected.size })}</span>}
+      <Button asChild variant="outline" size="sm"><a href={browseHref}>{t(selected.size ? "library.adjustSelection" : "library.chooseTracks")}</a></Button>
+    </div>}
     <div className="library-tool-actions" role="group" aria-label={t("library.tools")}>
       <Button id="playlist-tool-trigger" size="sm" variant="ghost" disabled={editorBusy} onClick={() => openTool("playlist", "playlist-tool-trigger")}><ListMusic size={15} />{t("playlist.title")}</Button>
       <Button id="fingerprints-tool-trigger" size="sm" variant="ghost" disabled={editorBusy} onClick={() => openTool("fingerprints", "fingerprints-tool-trigger")}><Fingerprint size={15} />{t("fingerprint.open")}</Button>
@@ -538,6 +554,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
       <MaintenanceWorkbench active={organizing} revision={maintenanceRevision} scopeQuery={scopeParams.toString()} scope={isAlbum ? "album" : scope.artist ? "artist" : undefined} inventory={data.lyrics} selected={chosen} notify={notify} select={reviewTracks} busy={editorBusy} onBusyChange={setEditorBusy} onLyricsDirtyChange={setMaintenanceLyricsDirty} onCoversDirtyChange={setMaintenanceCoversDirty} openEditor={clearDetails} />
     </div>
     </div>
+      {!organizing && <>
       <div className="library-selection-toolbar">
       {count > 0 && <div className="library-selection"><label className="check-field"><input type="checkbox" aria-label={t("library.selectPage")} checked={pageIDs.length > 0 && pageIDs.every(id => selected.has(id))} ref={node => { if (node) node.indeterminate = pageIDs.some(id => selected.has(id)) && !pageIDs.every(id => selected.has(id)); }} disabled={busy} onChange={event => toggle(pageIDs, event.target.checked)} /><span>{t("library.selectPage")}</span></label>{data.matched > pageIDs.length && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void selectMatching()}>{t("library.selectMatching", { count: data.matched })}</Button>}<span>{t(showingTracks ? "library.trackCount" : showingArtists ? "library.artistCount" : "library.albumCount", { count })}</span></div>}
       {selected.size > 0 && <div className="selection-bar" aria-busy={selectionPending}><span>{t("library.selected", { count: selected.size })}</span><Button id="tags-selected-trigger" size="sm" variant="outline" disabled={busy || editorBusy || !chosen.some(source => source.output_present)} onClick={() => openTool("tags", "tags-selected-trigger")}><Tags size={14} />{t("tags.open")}</Button>
@@ -592,6 +609,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
           <Button variant="ghost" size="icon" aria-label={t("library.next")} title={t("library.next")} disabled={editorBusy || pending || safeOffset + 50 >= count} onClick={() => changePage(safeOffset + 50)}><ChevronRight size={16} /></Button>
         </div>
       </> : <Empty title={data.counts.tracks ? t("library.noMatch") : t("library.empty")}>{data.counts.tracks ? <Button id="library-empty-action" variant="outline" onClick={() => updateFilter(() => { setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); })}>{t("library.clearFilters")}</Button> : <Button asChild variant="outline"><a href="/settings?section=library">{t("overview.openSettings")}</a></Button>}</Empty>}
+      </>}
     </section>
   </>;
 }

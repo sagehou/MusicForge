@@ -229,9 +229,15 @@ test("traditional script filter supports cross-page batch replacement and shared
   const tracks: Source[] = Array.from({ length: 64 }, (_, index) => ({ id: index + 1, path: `Artist/Album/${index + 1}.flac`, artist: "Artist", album: "Album", title: `Song ${String(index + 1).padStart(2, "0")}`, track: index + 1, disc: 1, present: true, output: `Artist/Album/${index + 1}.opus`, output_present: true, status: "ready", error: "", size: 123, metadata: {}, lyrics_script: index < 60 ? "traditional" : "simplified", lyrics: { state: "ready", output: `Artist/Album/${index + 1}.opus`, signature: "audio", checked: 1 } }));
   const batches: unknown[] = [];
   await page.route("**/api/auth/me", route => route.fulfill({ json: { initialized: true, authenticated: true, username: "admin", method: "local", csrf: "test", oidc: false, version: "test" } }));
-  await routeLibrary(page, route => route.fulfill({ json: tracks }));
+  const otherAlbum = { ...tracks[0], id: 65, path: "Artist/Other/01.flac", album: "Other", output: "Artist/Other/01.opus" };
+  await routeLibrary(page, route => route.fulfill({ json: [...tracks, otherAlbum] }));
+  await page.route("**/api/lyrics", route => route.fulfill({ json: { options: { auto_search: false }, report: { state: "idle" } } }));
   await page.route("**/api/lyrics/search", route => { batches.push(route.request().postDataJSON()); return route.fulfill({ status: 202, json: { selected: 60 } }); });
-  await page.goto("/library?view=tracks&lyrics_script=traditional");
+  await page.goto("/organize?artist=Artist&album=Artist%2FAlbum");
+  await openLyricsMaintenance(page);
+  await page.locator(".lyrics-more-actions > summary").click();
+  await page.getByRole("link", { name: "View traditional lyrics for batch replacement", exact: true }).click();
+  await expect(page).toHaveURL(/\/library\?artist=Artist&album=Artist%2FAlbum&view=tracks&lyrics_script=traditional$/);
   const filter = page.getByLabel("Lyric script", { exact: true });
   await expect(filter).toHaveValue("traditional");
   await expect(page.locator(".track-table tbody > tr")).toHaveCount(50);
@@ -242,6 +248,13 @@ test("traditional script filter supports cross-page batch replacement and shared
   await expect(page.locator(".selection-bar")).toContainText("Selected: 50");
   await page.getByRole("button", { name: "Select all 60 matching tracks", exact: true }).click();
   await expect(page.locator(".selection-bar")).toContainText("Selected: 60");
+  await openLyricsMaintenance(page);
+  await expect(page.locator(".library-scope-summary")).toContainText("64 tracks");
+  await expect(page.locator(".library-scope-summary")).toContainText("Selected: 60");
+  await page.getByRole("link", { name: "Adjust selection", exact: true }).click();
+  await expect(filter).toHaveValue("traditional");
+  await expect(page.locator(".selection-bar")).toContainText("Selected: 60");
+  expect(batches).toHaveLength(0);
   await openSelectionActions(page);
   await page.getByRole("button", { name: "Convert selected to simplified", exact: true }).click();
   await expect.poll(() => batches.length).toBe(1);
@@ -328,6 +341,8 @@ test("lyrics filters compose with audio status and library coverage survives new
   await expect(inventory).toHaveAccessibleName("Library lyrics status");
   await expect(inventory).toContainText("Library checked 6/7 tracks");
   await expect(inventory.locator(".lyrics-inventory dd")).toHaveText(["2", "1", "1", "1", "1", "1"]);
+  const browse = page.getByRole("link", { name: "Select tracks in Library", exact: true });
+  await browse.click();
   const lyricsFilter = page.getByLabel("Filter by lyrics status", { exact: true });
   await openLibraryOptions(page);
   await lyricsFilter.selectOption("failed");
@@ -338,6 +353,10 @@ test("lyrics filters compose with audio status and library coverage survives new
   await openLibraryOptions(page);
   await page.getByLabel("Filter by status", { exact: true }).selectOption("ready");
   await expect(rows).toHaveCount(0);
+  await openLyricsMaintenance(page);
+  await expect(inventory).toHaveAccessibleName("Album lyrics status");
+  await expect(inventory).toContainText("Album checked 5/6 tracks");
+  await browse.click();
   await openLibraryOptions(page);
   await page.getByLabel("Filter by status", { exact: true }).selectOption("all");
   for (const state of states) {
@@ -345,8 +364,6 @@ test("lyrics filters compose with audio status and library coverage survives new
     await lyricsFilter.selectOption(state || "unchecked");
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(`Lyrics ${state || "unchecked"}`);
-    await expect(inventory).toHaveAccessibleName("Album lyrics status");
-    await expect(inventory).toContainText("Album checked 5/6 tracks");
   }
   await openLibraryOptions(page);
   await lyricsFilter.selectOption("not_found");
@@ -362,6 +379,7 @@ test("lyrics filters compose with audio status and library coverage survives new
   await lyricsFilter.selectOption("all");
   await expect(rows).toHaveCount(7);
 
+  await openLyricsMaintenance(page);
   const added: Source = { ...base, id: 9, title: "New track", path: "Artist/Album/9.flac", output: "Artist/Album/9.opus" };
   sources.push(added);
   report = { ...report, state: "running", total: 1 };
@@ -396,11 +414,12 @@ test("lyrics filters compose with audio status and library coverage survives new
   await expect(inventory).toContainText("Album checked 4/6 tracks");
   await setPreference(page, "language", "zh-CN");
   await page.setViewportSize({ width: 320, height: 844 });
-  await page.locator(".library-options > summary").click();
+  await page.getByRole("link", { name: "去音乐库选曲", exact: true }).click();
   await openLibraryOptions(page);
   await page.getByLabel("歌词匹配状态", { exact: true }).selectOption("failed");
   await expect(rows).toHaveCount(1);
   await expect(page.locator(".library-options")).toHaveAttribute("data-filtered", "true");
+  await openLyricsMaintenance(page);
   await expect(page.getByRole("region", { name: "本专辑歌词匹配状态", exact: true })).toContainText("本专辑已检查 4/6 首");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: "test-results/lyrics-inventory-mobile-zh-CN.png", fullPage: true });
@@ -456,10 +475,13 @@ test("lyrics selection, background progress, stop and bilingual mobile UI", asyn
   await openLyricsMaintenance(page);
   await expect(page.getByRole("link", { name: "查看后台歌词任务", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "补齐本专辑歌词", exact: true })).toBeDisabled();
-  await expect(page.locator(".lyrics-track")).toContainText("未找到");
+  await expect(page.getByRole("status", { name: "本次补齐进度", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: "test-results/lyrics-mobile-zh-CN.png", fullPage: true });
+  await page.getByRole("link", { name: "去音乐库选曲", exact: true }).click();
+  await page.locator(".lyrics-details > summary").click();
+  await expect(page.locator(".lyrics-track")).toContainText("未找到");
 });
 
 test("lyrics candidates keep partial results, preview languages and save an explicit selection", async ({ page }) => {

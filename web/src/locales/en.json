@@ -1224,11 +1224,8 @@
   "organize.open": "Open Organize",
   "library.currentScope": "Current scope",
   "library.scopeRoot": "Entire library",
-  "library.scopeItems": {
-    "one": "{count} item in the current list",
-    "other": "{count} items in the current list"
-  },
-  "library.scopeSelected": "{count} selected within this scope",
+  "library.chooseTracks": "Select tracks in Library",
+  "library.adjustSelection": "Adjust selection",
   "lyrics.matchDetails": "Match details for {title}",
   "lyrics.previewFirst": "Preview first candidate",
   "lyrics.startSearch": "Search for lyrics",

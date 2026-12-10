@@ -47,18 +47,22 @@ export function LyricsMaintenance({ inventory, scopeQuery, scope, notify }: { in
   const { t, number } = useI18n();
   const coverage = scope === "album" ? "lyrics.albumCoverage" : scope === "artist" ? "lyrics.artistCoverage" : "lyrics.coverage";
   const getIDs = scope ? async () => (await api<{ ids: number[] }>("/library/selection", "POST", { query: scopeQuery, ids_only: true, playable: true })).ids : undefined;
+  const traditional = new URLSearchParams(scopeQuery);
+  traditional.delete("locale");
+  traditional.set("view", "tracks");
+  traditional.set("lyrics_script", "traditional");
   return <section className="lyrics-panel" id="lyrics-maintenance" aria-label={t("lyrics.manage")}>
     <div className="lyrics-settings">
       <section className="lyrics-library-summary" aria-label={t(scope === "album" ? "lyrics.albumStatus" : scope === "artist" ? "lyrics.artistStatus" : "lyrics.libraryStatus")}>
         <div className="section-heading"><strong>{t(coverage, { done: inventory.checked, total: inventory.total })}</strong><InfoHint>{t("lyrics.inventoryHint")}</InfoHint></div>
         <dl className="lyrics-inventory">{(["ready", "not_found", "instrumental", "needs_review", "failed", "unchecked"] as const).map(state => <div key={state} data-state={state}><dt>{t(`lyrics.state.${state}`)}</dt><dd>{number(inventory.counts[state])}</dd></div>)}</dl>
       </section>
-      <LyricsControls notify={notify} disabled={!!scope && inventory.total === 0} getIDs={getIDs} label={scope === "album" ? "lyrics.searchAlbum" : scope === "artist" ? "lyrics.searchArtist" : "lyrics.searchAll"} />
+      <LyricsControls notify={notify} disabled={!!scope && inventory.total === 0} getIDs={getIDs} label={scope === "album" ? "lyrics.searchAlbum" : scope === "artist" ? "lyrics.searchArtist" : "lyrics.searchAll"} traditionalHref={`/library?${traditional}`} />
     </div>
   </section>;
 }
 
-function LyricsControls({ notify, getIDs, disabled = false, label = "lyrics.searchAll" }: { notify: Notice; disabled?: boolean; getIDs?: () => Promise<number[]>; label?: MessageKey }) {
+function LyricsControls({ notify, getIDs, disabled, label, traditionalHref }: { notify: Notice; disabled: boolean; getIDs?: () => Promise<number[]>; label: MessageKey; traditionalHref: string }) {
   const { t, errorMessage } = useI18n();
   const resource = useResource<LyricsResponse>("/lyrics", 2000);
   const [busy, setBusy] = useState(false);
@@ -86,7 +90,7 @@ function LyricsControls({ notify, getIDs, disabled = false, label = "lyrics.sear
         <div className="actions">
           <LyricsSearchButton all={!getIDs} getIDs={getIDs} inspectOnly label="lyrics.inspect" notify={notify} disabled={disabled || busy || running} onStarted={resource.retry} />
           <LyricsSearchButton all={!getIDs} getIDs={getIDs} simplifyTraditional label="lyrics.simplifyAll" notify={notify} disabled={disabled || busy || running} onStarted={resource.retry} />
-          <Button asChild variant="ghost" size="sm"><a href="/library?view=tracks&lyrics_script=traditional">{t("lyrics.filterTraditional")}</a></Button>
+          <Button asChild variant="ghost" size="sm"><a href={traditionalHref}>{t("lyrics.filterTraditional")}</a></Button>
           <InfoHint><p>{t("lyrics.batchHint")}</p><p>{t("lyrics.inspectHint")}</p><p>{t("lyrics.simplifyHint")}</p><p>{t("lyrics.replaceHint")}</p></InfoHint>
         </div>
       </details>

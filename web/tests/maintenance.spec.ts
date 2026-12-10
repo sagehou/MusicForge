@@ -23,6 +23,11 @@ async function mock(page: Page) {
 
 test("quality decisions require an ignore reason and can be reopened", async ({ page }) => {
   await mock(page);
+  const earlier = Array.from({ length: 50 }, (_, index) => ({
+    ...sources[0], id: index + 3, title: `Earlier track ${index + 1}`, album: "Earlier Album", track: index + 1,
+    path: `Artist/Earlier Album/${index + 1}.flac`, output: `Artist/Earlier Album/${index + 1}.opus`, hash: `earlier-${index}`,
+  }));
+  await routeLibrary(page, route => route.fulfill({ json: [...sources, ...earlier] }));
   let decisions: { id: number; kind: string; state: string; reason: string }[] = [], writes = 0;
   await page.route("**/api/maintenance/issues", route => {
     if (route.request().method() === "PUT") {
@@ -33,7 +38,7 @@ test("quality decisions require an ignore reason and can be reopened", async ({ 
     }
     return route.fulfill({ json: decisions });
   });
-  await page.goto("/organize?view=tracks");
+  await page.goto("/organize?view=tracks&artist=Artist&q=Earlier");
   await openWorkbench(page, "issues");
   const quality = page.getByRole("region", { name: "Source checks", exact: true });
   await expect(quality.locator(".source-check-list")).toContainText("Album missing numbers: 2");
@@ -64,6 +69,12 @@ test("quality decisions require an ignore reason and can be reopened", async ({ 
   await expect(quality).toBeHidden();
   await openWorkbench(page, "issues");
   await expect(quality.getByRole("textbox", { name: "Reason / note", exact: true })).toHaveValue("Intentional duplicate edition");
+  await quality.locator(".source-check-list > li").filter({ hasText: "First track" }).getByRole("button", { name: "View track", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/library\?view=tracks&artist=Artist$/);
+  await expect(page.locator(".track-row").first()).toContainText("First track");
+  await expect(page.getByLabel("Select First track", { exact: true })).toBeChecked();
+  await expect(page.locator("#track-details-1 h2")).toBeFocused();
+  expect(writes).toBe(2);
 });
 
 test("audio conversion has one preview flow and never queues lyrics or loudness", async ({ page }) => {
@@ -196,8 +207,9 @@ test("maintenance workbench previews before queueing and preserves scope on phon
   await mock(page);
   let builds = 0;
   let gainState = "idle";
+  const gains: unknown[] = [];
   await page.route("**/api/maintenance/loudness", route => {
-    if (route.request().method() === "POST") { expect(route.request().postDataJSON()).toEqual({ ids: [1, 2] }); gainState = "running"; }
+    if (route.request().method() === "POST") { gains.push(route.request().postDataJSON()); gainState = "running"; }
     if (route.request().method() === "DELETE") gainState = "stopped";
     return route.fulfill({ json: { state: gainState, total: 1, processed: 0, updated: 0, skipped: 0, failed: 0 } });
   });
@@ -230,6 +242,10 @@ test("maintenance workbench previews before queueing and preserves scope on phon
   await openWorkbench(page, "loudness");
   await workbench.getByRole("button", { name: "Fill current scope", exact: true }).click();
   await expect(workbench.getByRole("button", { name: "Fill current scope", exact: true })).toBeDisabled();
+  await workbench.getByRole("button", { name: "Stop loudness maintenance", exact: true }).click();
+  await expect.poll(() => gainState).toBe("stopped");
+  await workbench.getByRole("button", { name: "Fill selected outputs", exact: true }).click();
+  await expect.poll(() => gains).toEqual([{ ids: [1, 2] }, { ids: [1] }]);
   await workbench.getByRole("button", { name: "Stop loudness maintenance", exact: true }).click();
   await expect.poll(() => gainState).toBe("stopped");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -377,6 +393,14 @@ test("workbench imports LRC directly and preserves drafts across categories and 
   await openWorkbench(page, "lyrics");
   await expect(editor.getByLabel("LRC text", { exact: true })).toHaveValue("[00:02.00]Imported");
   await expect(editor.getByLabel("Timing adjustment (ms)", { exact: true })).toHaveValue("100");
+  const leaving = page.waitForEvent("dialog");
+  const browse = page.getByRole("link", { name: "Select tracks in Library", exact: true }).click();
+  const confirmation = await leaving;
+  await confirmation.dismiss();
+  await browse;
+  expect(confirmation.type()).toBe("confirm");
+  await expect(page).toHaveURL(/\/organize\?view=tracks$/);
+  await expect(editor.getByLabel("LRC text", { exact: true })).toHaveValue("[00:02.00]Imported");
   await editor.getByRole("button", { name: "Save output lyrics", exact: true }).click();
   await expect(editor.getByRole("alert")).toContainText("file preserved");
   await expect(editor.getByLabel("LRC text", { exact: true })).toHaveValue("[00:02.00]Imported");

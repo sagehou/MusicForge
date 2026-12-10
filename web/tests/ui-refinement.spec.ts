@@ -261,6 +261,7 @@ test("large library returns instantly from memory, revalidates with 304 and clea
   await expect(page.locator("#library-comparison")).toBeHidden();
   await page.locator('.sidebar nav a[href="/organize"]').click();
   await expect(page.locator(".library-comparison > summary").filter({ hasText: "File counts · compare with Lidarr" })).toBeInViewport();
+  await page.getByRole("link", { name: "Select tracks in Library", exact: true }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByLabel("Source audio directory", { exact: true })).toBeVisible();
   hold = true;

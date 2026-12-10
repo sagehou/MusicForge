@@ -352,6 +352,11 @@ async function exerciseTaskQueue(page: import("@playwright/test").Page, root: st
     await page.getByRole("button", { name: "Browse artist Queue Artist", exact: true }).click();
     await page.getByRole("button", { name: "Browse album Queue Album", exact: true }).click();
     await expect(page.getByRole("button", { name: "View details for Queue Track 1", exact: true })).toBeVisible();
+    await page.locator('.sidebar nav a[href="/organize"]').click();
+    await expect(page.locator(".library-scope-summary")).toContainText("Queue Album");
+    await expect(page.locator(".track-table")).toHaveCount(0);
+    await page.getByRole("link", { name: "Select tracks in Library", exact: true }).click();
+    await expect(page.getByRole("button", { name: "View details for Queue Track 1", exact: true })).toBeVisible();
     await expect(page.getByRole("table").locator(".track-spec-chip").filter({ hasText: "MP3" })).toBeVisible();
     await expect(page.getByRole("table").locator(".track-spec-chip").filter({ hasText: "AAC" })).toBeVisible();
     await setPreference(page, "language", "zh-CN");

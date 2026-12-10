@@ -293,7 +293,7 @@ for (const width of [1440, 390]) {
       for (const [index, state] of ["unchecked", "not_found", "instrumental", "needs_review", "failed"].entries()) {
         await page.getByRole("link", { name: "概览", exact: true }).click();
         await page.locator(".lyrics-state-row").nth(index).click();
-        await expect(page).toHaveURL(new RegExp(`lyrics=${state}`));
+        await expect(page).toHaveURL(new RegExp(`/library\\?view=tracks&lyrics=${state}$`));
         await expect(page.locator("tbody tr")).toHaveCount(1);
         await expect(page.locator("tbody tr")).toContainText(`Track ${index + 1}`);
       }

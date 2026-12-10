@@ -153,12 +153,14 @@ export function App() {
     if (url.origin !== location.origin || !["/", "/library", "/organize", "/jobs", "/settings"].includes(url.pathname) || link.getAttribute("href")?.startsWith("#")) return;
     // Library and Organize share one mounted workspace; only the URL changes.
     const libraryPair = ["/library", "/organize"].includes(url.pathname) && ["/library", "/organize"].includes(page);
-    if (!libraryPair) { event.preventDefault(); navigate(url.pathname + url.search + url.hash); return; }
-    if (!confirmLeave()) return;
     event.preventDefault();
+    if (!libraryPair) { navigate(url.pathname + url.search + url.hash); return; }
+    if (!confirmLeave()) return;
     // Re-clicking the current page resets to its root; a hash target keeps the current scope.
-    const search = url.search || (url.pathname === page && !url.hash ? "" : location.search);
-    history.pushState(null, "", url.pathname + search + url.hash);
+    const params = new URLSearchParams(url.search || (url.pathname === page && !url.hash ? "" : location.search));
+    if (!url.search && url.pathname === "/library") params.delete("mode");
+    const search = params.toString();
+    history.pushState(null, "", `${url.pathname}${search ? `?${search}` : ""}${url.hash}`);
     currentURL.current = location.pathname + location.search + location.hash;
     setPage(url.pathname);
     window.dispatchEvent(new Event("route-changed"));

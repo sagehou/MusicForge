@@ -94,9 +94,9 @@ test("file comparison explains count differences and queues only selected direct
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const trigger = page.locator("#library-comparison > summary");
   await expect(page.getByRole("heading", { name: "整理", exact: true })).toBeVisible();
-  await expect(page.locator(".library-toolbar-box")).toBeVisible();
+  await expect(page.locator(".library-scope-summary")).toContainText("整个音乐库");
   await trigger.click();
-  await expect(page.locator(".library-toolbar-box")).toBeVisible();
+  await expect(page.locator(".library-scope-summary")).toBeVisible();
   await expect(trigger).toBeFocused();
   await trigger.press("Enter");
   await expect(page.locator("#library-comparison")).toHaveJSProperty("open", true);

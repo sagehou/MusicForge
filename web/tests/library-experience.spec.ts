@@ -133,6 +133,7 @@ test("album and artist lyrics actions use all playable tracks in their scope, in
   await expect(page.getByLabel("Search library", { exact: true })).toHaveValue("Song 01");
   await expect(page.getByRole("button", { name: "Fill lyrics for all artifacts", exact: true })).toHaveCount(0);
   await openLyricsMaintenance(page);
+  await expect(page.locator(".library-scope-summary")).toContainText("64 tracks");
   await expect(page.locator(".lyrics-library-summary")).toContainText("Album checked 0/63 tracks");
   const pending = page.locator("#workbench-panel-lyrics .content-maintenance");
   await expect(pending.locator(".content-maintenance-list > li")).toHaveCount(20);
@@ -146,6 +147,8 @@ test("album and artist lyrics actions use all playable tracks in their scope, in
   await page.getByRole("button", { name: "Fill album lyrics", exact: true }).click();
   await expect.poll(() => searches.length).toBe(1);
   expect(searches[0]).toEqual({ ids: album.slice(0, 63).map(source => source.id), refresh: false });
+  await page.getByRole("link", { name: "Select tracks in Library", exact: true }).click();
+  await expect(page.getByLabel("Search library", { exact: true })).toHaveValue("Song 01");
   await page.getByLabel("Select Song 01", { exact: true }).check();
   await page.getByRole("button", { name: "Fill lyrics for selected artifacts", exact: true }).click();
   await expect.poll(() => searches.length).toBe(2);
@@ -177,6 +180,7 @@ test("aligned records show all songs with shared filters, pagination, batch lyri
   await page.goto("/library");
   await openLyricsMaintenance(page);
   await expect(page.getByRole("button", { name: "Fill lyrics for all artifacts", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Select tracks in Library", exact: true }).click();
   await page.getByRole("button", { name: /^All songs/ }).click();
   await expect(page).toHaveURL(/view=tracks/);
   const rows = page.locator(".track-table tbody > tr");

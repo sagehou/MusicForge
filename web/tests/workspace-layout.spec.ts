@@ -66,13 +66,20 @@ test("browse and organize share filters, selection and drafts without starting m
   await expect(page).toHaveURL(/organize/);
   await expect(organize).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".library-tool-actions")).toBeVisible();
-  await expect(page.locator(".library-scope-summary")).toContainText("Entire library");
-  await expect(page.locator(".selection-bar")).toContainText("Selected: 1");
+  const summary = page.locator(".library-scope-summary");
+  await expect(summary).toContainText("Entire library");
+  await expect(summary).toContainText("Selected: 1");
+  await expect(page.locator(".library-toolbar-box, .library-selection-toolbar, .track-table, .library-groups")).toHaveCount(0);
+  await openWorkbench(page, "covers");
+  await summary.getByRole("link", { name: "Adjust selection", exact: true }).press("Enter");
+  await expect(browse).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Library", exact: true })).toBeFocused();
   await expect(page.getByLabel("Search library", { exact: true })).toHaveValue("Song 01");
   await expect(page).toHaveURL(/lyrics=needs_review/);
-  await openWorkbench(page, "covers");
-  await browse.click();
-  await organize.click();
+  await expect(page.getByLabel("Select Song 01", { exact: true })).toBeChecked();
+  await expect(page.locator(".selection-bar")).toContainText("Selected: 1");
+  await page.goBack();
+  await expect(organize).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#workbench-covers")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#workbench-panel-covers")).toBeVisible();
   await page.screenshot({ path: "test-results/workspace-organize-desktop-light.png", animations: "disabled" });
@@ -94,6 +101,31 @@ test("browse and organize share filters, selection and drafts without starting m
   await searchField.focus();
   expect(await searchField.evaluate(element => getComputedStyle(element).outlineStyle)).not.toBe("none");
   expect(writes).toEqual([]);
+});
+
+test("organize loads with its own heading and a legacy organizer link can return to the filtered library", async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 320, height: 844 });
+  let showScope!: () => void;
+  const heldScope = new Promise<void>(resolve => { showScope = resolve; });
+  await page.route(/\/api\/library\/browse\?/, async route => { await heldScope; await route.fallback(); });
+  try {
+    await page.goto("/organize?view=tracks");
+    await expect(page.getByRole("heading", { name: "Organize", exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Loading", exact: true })).toBeVisible();
+    await expect(page.locator(".skeleton-toolbar, .library-groups")).toHaveCount(0);
+  } finally {
+    showScope();
+  }
+  await expect(page.locator(".library-scope-summary")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+
+  await page.goto("/library?mode=organize&view=tracks&q=Song+01");
+  await expect(page.locator(".library-scope-summary")).toBeVisible();
+  await page.locator('.sidebar nav a[href="/library"]').click();
+  await expect(page).toHaveURL(/\/library\?view=tracks&q=Song\+01$/);
+  await expect(page.getByLabel("Search library", { exact: true })).toHaveValue("Song 01");
+  await expect(page.locator(".track-row")).toHaveCount(1);
 });
 
 test("aligned records fit six tracks, and the icon rail keeps navigation and preferences usable", async ({ page }) => {

@@ -73,7 +73,7 @@ test("playlists preview broken paths, save mappings and refresh output extension
   await expect(editor).toBeHidden();
   await page.locator('.sidebar nav a[href="/organize"]').click();
   await expect(editor.getByLabel("Playlist name", { exact: true })).toHaveValue("Favorites");
-  await page.getByLabel("Search library", { exact: true }).focus();
+  await page.getByRole("link", { name: "Select tracks in Library", exact: true }).focus();
   await page.keyboard.press("Escape");
   await expect(editor).toBeVisible();
   await editor.getByLabel("Imported playlist directory relative to the source root", { exact: true }).fill("Artist/Album");
@@ -111,6 +111,8 @@ test("fingerprint candidates only select tracks for human review", async ({ page
   await tool.getByRole("button", { name: "Compare current scope", exact: true }).click();
   await expect(tool).toContainText("Candidate groups in this scope: 1");
   await tool.getByRole("button", { name: "Select group 1 for review", exact: true }).click();
+  await expect(page).toHaveURL(/\/library\?view=tracks$/);
+  await expect(page.locator(".selection-bar")).toContainText("Selected: 2");
   await expect(page.getByLabel("Select Track 1", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Select Track 2", { exact: true })).toBeChecked();
   await expect(page.locator(".track-table tbody > tr.track-row")).toHaveCount(2);

@@ -161,7 +161,7 @@ export function App() {
     history.pushState(null, "", url.pathname + search + url.hash);
     currentURL.current = location.pathname + location.search + location.hash;
     setPage(url.pathname);
-    window.dispatchEvent(new Event("route-changed"));
+    window.dispatchEvent(new CustomEvent("route-changed", { detail: { url: url.pathname + search + url.hash } }));
   }
   if (!me) return <div className="auth-layout"><AppearanceControls /><Loading error={authError} />{authError && <Button onClick={() => void loadMe()}>{t("app.reconnect")}</Button>}</div>;
   if (!me.authenticated) return <Auth me={me} done={loadMe} recoveryError={authError} />;

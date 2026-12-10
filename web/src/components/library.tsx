@@ -203,11 +203,16 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     return () => controller.abort();
   }, [selectedKey, data?.revision]);
   useEffect(() => {
-    const back = () => {
-      const nextOrganizing = organizingLibrary();
+    const back = (event?: Event) => {
+      const detail = (event as CustomEvent<{ url?: string }> | undefined)?.detail;
+      const target = detail?.url ? new URL(detail.url) : undefined;
+      const nextOrganizing = target ? target.pathname === "/organize" || target.searchParams.get("mode") === "organize" || ["#maintenance-workbench", "#library-comparison", "#lyrics-maintenance"].includes(target.hash) : organizingLibrary();
       reviewRequest.current++; stepRequest.current++; standaloneOrderLoaded.current = false; navigation.current++; transition.current?.skipTransition();
       setScope(readScope()); setOrganizing(nextOrganizing);
-      const params = new URLSearchParams(location.search); setFilter(params.get("status") || "all"); setLyricsFilter((params.get("lyrics") || "all") as LyricsMatchState | "all"); setScriptFilter(readScriptFilter()); setSort(params.get("sort") === "attention" ? "attention" : "name"); setQuery(params.get("q") || ""); setOffset(0); setDetailID(undefined); setAuditionID(undefined); setLyricsID(lyricsPageTrack()); setOptionsOpen(false); setLyricsOrder([]); setEditorDirty(false);
+      const params = target ? target.searchParams : new URLSearchParams(location.search);
+      const script = params.get("lyrics_script");
+      setFilter(params.get("status") || "all"); setLyricsFilter((params.get("lyrics") || "all") as LyricsMatchState | "all"); setScriptFilter(scriptFilters.includes(script as ScriptFilter) ? script as ScriptFilter : "all"); setSort(params.get("sort") === "attention" ? "attention" : "name"); setQuery(params.get("q") || ""); setOffset(0); setDetailID(undefined); setAuditionID(undefined); setLyricsID(lyricsPageTrack()); setOptionsOpen(false); setLyricsOrder([]); setEditorDirty(false);
+
     };
     window.addEventListener("popstate", back);
     window.addEventListener("route-changed", back);

@@ -346,8 +346,10 @@ test("lyrics filters compose with audio status and library coverage survives new
     await lyricsFilter.selectOption(state || "unchecked");
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(`Lyrics ${state || "unchecked"}`);
+    await openLyricsMaintenance(page);
     await expect(inventory).toHaveAccessibleName("Album lyrics status");
     await expect(inventory).toContainText("Album checked 5/6 tracks");
+    await page.locator('.sidebar nav a[href="/library"]').click();
   }
   await openLibraryOptions(page);
   await lyricsFilter.selectOption("not_found");

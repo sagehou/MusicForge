@@ -33,7 +33,7 @@ test("quality decisions require an ignore reason and can be reopened", async ({ 
     }
     return route.fulfill({ json: decisions });
   });
-  await page.goto("/library?view=tracks&mode=organize");
+  await page.goto("/organize?view=tracks");
   await openWorkbench(page, "issues");
   const quality = page.getByRole("region", { name: "Source checks", exact: true });
   await expect(quality.locator(".source-check-list")).toContainText("Album missing numbers: 2");
@@ -79,7 +79,7 @@ test("audio conversion has one preview flow and never queues lyrics or loudness"
     if (route.request().method() === "POST") otherWrites.push(path);
     return route.fulfill({ json: { state: "idle" } });
   });
-  await page.goto("/library?mode=organize"); await openWorkbench(page, "suggestions");
+  await page.goto("/organize"); await openWorkbench(page, "suggestions");
   const conversion = page.getByRole("region", { name: "Audio conversion", exact: true });
   await expect(conversion).toContainText("No output1");
   expect(plans + builds).toBe(0);
@@ -100,7 +100,7 @@ test("operation snapshots precede explicit undo and conflicts stay visible", asy
   await page.route("**/api/maintenance/operations/operation/snapshot?*", route => route.fulfill({ json: { text: new URL(route.request().url()).searchParams.get("side") === "before" ? "[00:01]Original" : "[00:02]New" } }));
   await page.route("**/api/maintenance/operations/operation/undo", route => { expect(route.request().postDataJSON()).toEqual({ items: [0] }); writes++; return route.fulfill({ status: 202, json: { ok: true } }); });
   await page.route("**/api/maintenance/undo", route => route.fulfill({ json: writes ? { state: "complete", total: 1, processed: 1, updated: 0, failed: 1, skipped: 0, issues: [{ id: 1, error: "Maintenance undo conflict: lyrics changed; current file preserved" }] } : { state: "idle" } }));
-  await page.goto("/library?mode=organize"); await openWorkbench(page, "history");
+  await page.goto("/organize"); await openWorkbench(page, "history");
   const log = page.getByRole("region", { name: "Change log", exact: true });
   await log.getByRole("button", { name: "View changes", exact: true }).click();
   await log.getByRole("button", { name: "Compare saved snapshots", exact: true }).click();
@@ -122,7 +122,7 @@ test("change log searches paths and filters results without editing files", asyn
   await page.route("**/api/maintenance/operations/*/undo", route => { writes++; return route.fulfill({ json: {} }); });
   await page.route("**/api/maintenance/undo", route => route.fulfill({ json: { state: "idle" } }));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/library?mode=organize"); await openWorkbench(page, "history");
+  await page.goto("/organize"); await openWorkbench(page, "history");
   const log = page.locator("#workbench-panel-history .operation-log");
   await expect(log.locator("tbody tr")).toHaveCount(10);
   await expect(log.locator(".maintenance-report")).toHaveCount(0);
@@ -158,7 +158,7 @@ test("storage checks and migration previews keep settings unchanged on desktop a
   await page.route("**/api/maintenance/storage", route => route.fulfill({ json: verifies ? { state: "complete", total: 1, processed: 1, updated: 1, failed: 0, skipped: 0 } : { state: "idle" } }));
   await page.route("**/api/maintenance/migration/preview", route => { expect(route.request().postDataJSON()).toEqual({ source: "/new/source", output: "/new/output" }); previews++; return route.fulfill({ json: { source: "/new/source", output: space, source_bytes: 1000000, output_bytes: 12345, paths_applied: false } }); });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/library?mode=organize"); await openWorkbench(page, "storage");
+  await page.goto("/organize"); await openWorkbench(page, "storage");
   const storage = page.getByRole("region", { name: "Storage health", exact: true });
   await expect(storage).toContainText("/music/output"); expect(checks + previews + verifies + settingsWrites).toBe(0);
   await expect(storage).toContainText("Last checked:");
@@ -207,7 +207,7 @@ test("maintenance workbench previews before queueing and preserves scope on phon
   });
   await page.route("**/api/library/rebuild", route => { builds++; expect(route.request().postDataJSON()).toEqual({ ids: [1, 2] }); return route.fulfill({ json: { ok: true } }); });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/library?mode=organize");
+  await page.goto("/organize");
   await openWorkbench(page, "suggestions");
   const workbench = page.locator("#maintenance-workbench");
   await workbench.getByRole("button", { name: "Preview conversion", exact: true }).click();
@@ -225,7 +225,7 @@ test("maintenance workbench previews before queueing and preserves scope on phon
   await expect(page.locator(".selection-bar")).toHaveCount(0);
   await workbench.getByRole("button", { name: "View track", exact: true }).first().click();
   await expect(page.locator(".selection-bar")).toContainText("Selected: 1");
-  await expect(page).not.toHaveURL(/mode=organize/);
+  await expect(page).not.toHaveURL(/organize/);
   await expect(page.locator(".track-table tbody > tr.track-row")).toHaveCount(2);
   await openWorkbench(page, "loudness");
   await workbench.getByRole("button", { name: "Fill current scope", exact: true }).click();
@@ -238,7 +238,7 @@ test("maintenance workbench previews before queueing and preserves scope on phon
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await page.screenshot({ path: "test-results/maintenance-phone-dark.png", animations: "disabled" });
-  await page.goto("/library?view=albums&artist=Artist&album=Artist%2FAlbum&mode=organize");
+  await page.goto("/organize?view=albums&artist=Artist&album=Artist%2FAlbum");
   await openWorkbench(page, "lyrics");
   await expect(page.locator("#library-comparison")).toHaveCount(0);
   await expect(page.locator("#maintenance-workbench").getByRole("button", { name: "Compare with Lidarr", exact: true })).toHaveCount(0);
@@ -313,7 +313,7 @@ test("workbench finds lyric candidates and saves pasted LRC for the scoped playa
     await saving; text = "[00:02.00]Pasted lyrics";
     return route.fulfill({ json: { text } });
   });
-  await page.goto("/library?view=tracks&artist=Artist&album=Artist%2FAlbum&q=Third&mode=organize");
+  await page.goto("/organize?view=tracks&artist=Artist&album=Artist%2FAlbum&q=Third");
   await openWorkbench(page, "lyrics");
   const list = page.locator("#workbench-panel-lyrics .content-maintenance");
   await expect(list.locator(".content-maintenance-list > li")).toHaveCount(2);
@@ -366,7 +366,7 @@ test("workbench imports LRC directly and preserves drafts across categories and 
     saved = true;
     return route.fulfill({ status: 409, json: { error: "LRC changed during publication; file preserved" } });
   });
-  await page.goto("/library?view=tracks&mode=organize");
+  await page.goto("/organize?view=tracks");
   await openWorkbench(page, "lyrics");
   await page.locator("#maintenance-edit-1").click();
   const editor = page.locator("#maintenance-lyrics-editor-1");
@@ -400,7 +400,7 @@ test("output cover correction previews a crop and sends an owned replacement exp
     expect(body.token).toBe("cover-token"); expect(Buffer.from(body.image, "base64").subarray(0, 2)).toEqual(Buffer.from([255, 216]));
     writes++; return route.fulfill({ json: { ok: true } });
   });
-  await page.goto("/library?view=tracks&mode=organize");
+  await page.goto("/organize?view=tracks");
   await openWorkbench(page, "covers");
   await expect(page.locator("#workbench-panel-covers .content-maintenance-list > li")).toHaveCount(1);
   await page.locator("#maintenance-cover-1").click();

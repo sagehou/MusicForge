@@ -92,7 +92,7 @@ function LyricsControls({ notify, getIDs, disabled = false, label = "lyrics.sear
       </details>
     </div>
     <ResourceWarning error={resource.error} retry={resource.retry} />
-    {running && !!getIDs && <a className="lyrics-global-progress" href="/library?view=tracks#lyrics-maintenance">{t("lyrics.globalProgress")}</a>}
+    {running && !!getIDs && <a className="lyrics-global-progress" href="/organize#lyrics-maintenance">{t("lyrics.globalProgress")}</a>}
     {report.state !== "idle" && <div role="status" aria-label={t("lyrics.batchProgress")} aria-live="polite">
       <strong>{t(report.total === 0 && report.skipped ? "lyrics.nothingPending" : report.mode === "simplify" ? `lyrics.simplifyReport.${report.state}` : report.mode === "inspect" ? `lyrics.inspectReport.${report.state}` : report.mode === "replace" ? `lyrics.replaceReport.${report.state}` : `lyrics.report.${report.state}`)}</strong>
       {report.total > 0 && <p>{report.mode === "simplify" ? t("lyrics.simplifyProgress", { done: report.processed, total: report.total, converted: report.replaced ?? 0, unchanged: report.unchanged ?? 0, failed: report.failed }) : report.mode === "replace" ? t("lyrics.replaceProgress", { done: report.processed, total: report.total, replaced: report.replaced ?? 0, unchanged: report.unchanged ?? 0, failed: report.failed }) : report.mode === "inspect" ? t("lyrics.inspectProgress", { done: report.processed, total: report.total, found: report.found, failed: report.failed }) : t("lyrics.progress", { done: report.processed, total: report.total, found: report.found, missing: report.not_found, failed: report.failed, review: report.needs_review ?? 0 })}</p>}
@@ -133,7 +133,7 @@ export function LyricsSettings({ notify, notification, onDirtyChange }: { notify
 
       <div className="settings-save" data-dirty={dirty}>{notification}<span>{t(dirty ? "settings.unsaved" : "settings.savedIn")}</span><Button type="button" variant="ghost" disabled={busy || !dirty} onClick={() => { if (!dirty || window.confirm(t("app.unsavedConfirm"))) setDraft(undefined); }}>{t("settings.discard")}</Button><Button type="submit" form="lyrics-options-form" disabled={busy || !dirty}><Check size={16} />{t("settings.save")}</Button></div>
     </form>
-    <div className="actions"><Button asChild variant="outline" size="sm"><a href="/library?view=tracks#lyrics-maintenance"><FileMusic size={15} />{t("lyrics.manage")}</a></Button></div>
+    <div className="actions"><Button asChild variant="outline" size="sm"><a href="/organize#lyrics-maintenance"><FileMusic size={15} />{t("lyrics.manage")}</a></Button></div>
     <LyricsProviderDiagnostics notify={notify} />
   </div>;
 }

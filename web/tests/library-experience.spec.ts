@@ -163,7 +163,7 @@ test("album and artist lyrics actions use all playable tracks in their scope, in
   await page.goto("/library?view=albums&artist=River+Ensemble&album=River+Ensemble%2FNight+Studies");
   await openLyricsMaintenance(page);
   await expect(page.getByRole("button", { name: "Fill album lyrics", exact: true })).toBeDisabled();
-  await expect(page.getByRole("link", { name: "View background lyrics task", exact: true })).toHaveAttribute("href", "/library?view=tracks#lyrics-maintenance");
+  await expect(page.getByRole("link", { name: "View background lyrics task", exact: true })).toHaveAttribute("href", "/organize#lyrics-maintenance");
   await expect(page.getByRole("button", { name: "Stop lyrics search", exact: true })).toBeEnabled();
 });
 

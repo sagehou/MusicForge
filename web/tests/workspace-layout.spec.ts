@@ -56,15 +56,15 @@ test("browse and organize share filters, selection and drafts without starting m
   page.on("request", request => { if (request.method() !== "GET" && !request.url().includes("/selection")) writes.push(request.url()); });
   await page.goto("/library?view=tracks&lyrics=needs_review");
   await expect(page).toHaveTitle("Library · MusicForge");
-  const organize = page.getByRole("button", { name: "Organize", exact: true });
+  const organize = page.getByRole("link", { name: "Organize", exact: true });
   const browse = page.getByRole("button", { name: "Browse", exact: true });
   await expect(browse).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".library-tool-actions")).toBeHidden();
   await page.getByLabel("Search library", { exact: true }).fill("Song 01");
   await page.getByLabel("Select Song 01", { exact: true }).check();
   await organize.click();
-  await expect(page).toHaveURL(/mode=organize/);
-  await expect(organize).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/organize/);
+  await expect(page.getByRole("button", { name: "Organize", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".library-tool-actions")).toBeVisible();
   await expect(page.locator(".library-scope-summary")).toContainText("Entire library");
   await expect(page.locator(".selection-bar")).toContainText("Selected: 1");
@@ -78,7 +78,7 @@ test("browse and organize share filters, selection and drafts without starting m
   await page.screenshot({ path: "test-results/workspace-organize-desktop-light.png", animations: "disabled" });
   await page.evaluate(() => history.replaceState(null, "", `${location.pathname}${location.search}#maintenance-workbench`));
   await browse.click();
-  await expect(page).not.toHaveURL(/mode=organize|#maintenance-workbench/);
+  await expect(page).not.toHaveURL(/organize|#maintenance-workbench/);
   await page.reload();
   await expect(browse).toHaveAttribute("aria-pressed", "true");
   await page.setViewportSize({ width: 320, height: 844 });
@@ -254,7 +254,7 @@ test("phone pages retain real content, readable facts and inline song details in
   for (const [width, theme] of [[390, "light"], [320, "dark"]] as const) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/library?view=tracks");
-    await expect(page.locator("#main-navigation a:visible")).toHaveCount(4);
+    await expect(page.locator("#main-navigation a:visible")).toHaveCount(5);
     await expect(page.locator(".sidebar-shortcuts")).toBeHidden();
     await expect(page.locator(".track-table tbody > tr").first().locator(".track-open")).toBeInViewport();
     const first = await page.locator(".track-table tbody > tr").first().boundingBox();

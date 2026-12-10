@@ -65,7 +65,7 @@ test("default albums, compact headings and the text account link retain settings
   await trigger.click();
   await expect(page.locator(".brand-version")).toHaveText("test");
   await page.screenshot({ path: "test-results/appearance-default-albums.png", animations: "disabled" });
-  await expect(page.locator("#main-navigation a")).toHaveCount(4);
+  await expect(page.locator("#main-navigation a")).toHaveCount(5);
   await expect(page.locator(".sidebar-shortcuts")).toHaveCount(0);
   for (const [label, view] of [["All songs", "tracks"], ["All artists", "artists"], ["Albums", "albums"]]) {
     const control = page.getByRole("button", { name: new RegExp(`^${label}`) });

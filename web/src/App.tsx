@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { Activity, ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Disc3, FileMusic, FolderOpen, LayoutDashboard, Loader2, PanelLeftClose, PanelLeftOpen, Pause, Play, RefreshCw, Settings as SettingsIcon, ShieldCheck, Square, Trash2, Waves, X } from "lucide-react";
+import { Activity, ArrowRight, Check, ChevronLeft, ChevronRight, Clock3, Disc3, FileMusic, FolderOpen, LayoutDashboard, Loader2, PanelLeftClose, PanelLeftOpen, Pause, Play, RefreshCw, Settings as SettingsIcon, ShieldCheck, Square, Trash2, Waves, Wrench, X } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { api, loadSession, setCSRF } from "./api";
 import type { Activity as JobActivity, Encoding, Job, Me, Settings, TaskItem, MaintenanceOptions } from "./types";
@@ -50,7 +50,7 @@ export function App() {
     return () => window.removeEventListener("beforeunload", protect);
   }, [pageDirty]);
   useEffect(() => {
-    const title: MessageKey = page === "/library" ? "app.library" : page === "/jobs" ? "app.jobs" : page === "/settings" ? "app.settings" : "app.overview";
+    const title: MessageKey = page === "/library" ? "app.library" : page === "/organize" ? "app.organize" : page === "/jobs" ? "app.jobs" : page === "/settings" ? "app.settings" : "app.overview";
     document.title = me?.authenticated ? `${t(title)} · MusicForge` : t("app.title");
   }, [page, locale, me?.authenticated]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -146,12 +146,12 @@ export function App() {
     const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
     if (!link || link.target || link.hasAttribute("download") || link.getAttribute("aria-disabled") === "true") return;
     const url = new URL(link.href);
-    if (url.origin !== location.origin || !["/", "/library", "/jobs", "/settings"].includes(url.pathname) || link.getAttribute("href")?.startsWith("#")) return;
+    if (url.origin !== location.origin || !["/", "/library", "/organize", "/jobs", "/settings"].includes(url.pathname) || link.getAttribute("href")?.startsWith("#")) return;
     event.preventDefault(); navigate(url.pathname + url.search + url.hash);
   }
   if (!me) return <div className="auth-layout"><AppearanceControls /><Loading error={authError} />{authError && <Button onClick={() => void loadMe()}>{t("app.reconnect")}</Button>}</div>;
   if (!me.authenticated) return <Auth me={me} done={loadMe} recoveryError={authError} />;
-  const nav = [{ path: "/", label: t("app.overview"), icon: LayoutDashboard }, { path: "/library", label: t("app.library"), icon: Disc3 }, { path: "/jobs", label: t("app.jobs"), icon: Activity }, { path: "/settings", label: t("app.settings"), icon: SettingsIcon }];
+  const nav = [{ path: "/", label: t("app.overview"), icon: LayoutDashboard }, { path: "/library", label: t("app.library"), icon: Disc3 }, { path: "/organize", label: t("app.organize"), icon: Wrench }, { path: "/jobs", label: t("app.jobs"), icon: Activity }, { path: "/settings", label: t("app.settings"), icon: SettingsIcon }];
   const current = nav.find(item => item.path === page) || nav[0];
   const notification = toast && <div className={`toast ${toast.error ? "toast-error" : ""}`} role={toast.error ? "alert" : "status"}>{toast.error ? <Activity size={17} /> : <Check size={17} />}<span>{toast.message instanceof Error ? errorMessage(toast.message.message) : t(toast.message, toast.params)}</span><button type="button" aria-label={t("app.dismiss")} title={t("app.dismiss")} onClick={() => setToast(undefined)}><X size={17} /></button></div>;
   return <><div className="app-shell" onClick={followLink} onKeyDown={event => {
@@ -170,7 +170,7 @@ export function App() {
       </a></div>
     </aside>
     <main className="main" id="main-content" tabIndex={-1}>
-      <div className="page-content"><ResourceWarning error={authError} retry={() => void loadMe()} />{page === "/library" ? <Library notify={notify} onDirtyChange={onDirtyChange} /> : page === "/jobs" ? <Jobs notify={notify} /> : page === "/settings" ? <SettingsPage me={me} notify={notify} logout={logout} notification={notification} onDirtyChange={onDirtyChange} /> : <Overview notify={notify} />}</div>
+      <div className="page-content"><ResourceWarning error={authError} retry={() => void loadMe()} />{page === "/library" ? <Library notify={notify} onDirtyChange={onDirtyChange} /> : page === "/organize" ? <Library organize notify={notify} onDirtyChange={onDirtyChange} /> : page === "/jobs" ? <Jobs notify={notify} /> : page === "/settings" ? <SettingsPage me={me} notify={notify} logout={logout} notification={notification} onDirtyChange={onDirtyChange} /> : <Overview notify={notify} />}</div>
     </main>
     {page !== "/settings" && notification}
   </div>{locked && <div className="session-dialog" role="dialog" aria-modal="true" aria-label={t("auth.expired")} onKeyDown={event => {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   ArrowRight, AudioLines, Check, CircleAlert, CircleSlash,
-  CircleX, Clock3, Disc3, FileMusic, Music2, RefreshCw
+  CircleX, Clock3, Disc3, FileMusic, History as HistoryIcon, Image as ImageIcon, Music2, RefreshCw, ScanSearch, Wrench
 } from "lucide-react";
 import { api } from "../api";
 import { useI18n } from "../i18n";
@@ -166,7 +166,7 @@ export function Overview({ notify }: { notify: Notice }) {
         <section className="panel lyrics-summary">
           <div className="section-heading">
             <h2><FileMusic size={16} />{t("lyrics.title")}</h2>
-            <Button asChild variant="ghost" size="sm"><a href="/library?view=tracks#lyrics-maintenance">{t("lyrics.manage")}<ArrowRight size={13} /></a></Button>
+            <Button asChild variant="ghost" size="sm"><a href="/organize#lyrics-maintenance">{t("lyrics.manage")}<ArrowRight size={13} /></a></Button>
           </div>
           <ResourceWarning error={library.error} retry={library.retry} />
           <div className="lyrics-overview">
@@ -176,13 +176,25 @@ export function Overview({ notify }: { notify: Notice }) {
             </div>
             {lyricIssues && lyricIssues.length > 0 && <div className="lyrics-breakdown">{lyricIssues.map(item => {
               const Glyph = stateGlyph[item.state];
-              return <a className="lyrics-state-row" key={item.state} href={`/library?view=tracks&lyrics=${item.state}`}>
+              return <a className="lyrics-state-row" key={item.state} href={`/organize?view=tracks&lyrics=${item.state}`}>
                 <Glyph size={14} data-tone={item.state} aria-hidden="true" />
                 <span className="lyrics-state-label">{t(`lyrics.state.${item.state}`)}</span>
                 <strong>{number(item.count)}</strong>
                 <ArrowRight size={13} className="lyrics-arrow" aria-hidden="true" />
               </a>;
             })}</div>}
+          </div>
+        </section>
+        <section className="panel organize-summary">
+          <div className="section-heading">
+            <h2><Wrench size={16} />{t("app.organize")}</h2>
+            <Button asChild variant="ghost" size="sm"><a href="/organize">{t("organize.open")}<ArrowRight size={13} /></a></Button>
+          </div>
+          <div className="organize-links">
+            <a href="/organize#maintenance-workbench"><ScanSearch size={15} />{t("workbench.issues")}</a>
+            <a href="/organize#maintenance-workbench"><ImageIcon size={15} />{t("workbench.covers")}</a>
+            <a href="/organize#maintenance-workbench"><AudioLines size={15} />{t("workbench.loudness")}</a>
+            <a href="/organize#maintenance-workbench"><HistoryIcon size={15} />{t("workbench.history")}</a>
           </div>
         </section>
         <section className="panel storage-summary">

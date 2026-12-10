@@ -38,7 +38,7 @@ function lyricsPageTrack() {
   return Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }
 function organizingLibrary() {
-  return new URLSearchParams(location.search).get("mode") === "organize" || ["#maintenance-workbench", "#library-comparison", "#lyrics-maintenance"].includes(location.hash);
+  return location.pathname === "/organize" || new URLSearchParams(location.search).get("mode") === "organize" || ["#maintenance-workbench", "#library-comparison", "#lyrics-maintenance"].includes(location.hash);
 }
 function duration(seconds: number) {
   if (!seconds) return "--";
@@ -116,10 +116,10 @@ const Cover = memo(function Cover({ tracks, name, artist = false, transition = f
   </span>;
 });
 
-export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChange: (dirty: boolean) => void }) {
+export function Library({ notify, onDirtyChange, organize = false }: { notify: Notice; onDirtyChange: (dirty: boolean) => void; organize?: boolean }) {
   const { t, status: statusLabel, locale, number } = useI18n();
   const [scope, setScope] = useState<Scope>(readScope);
-  const [organizing, setOrganizing] = useState(organizingLibrary);
+  const [organizing, setOrganizing] = useState(() => organize || organizingLibrary());
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") || "");
   const search = useDeferredValue(query.trim().toLocaleLowerCase(locale));
   const [filter, setFilter] = useState(() => new URLSearchParams(location.search).get("status") || "all");
@@ -203,7 +203,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     return () => controller.abort();
   }, [selectedKey, data?.revision]);
   useEffect(() => {
-    const back = () => { if (maintenanceDirtyRef.current) { setMaintenanceRevision(value => value + 1); setMaintenanceLyricsDirty(false); setMaintenanceCoversDirty(false); } reviewRequest.current++; stepRequest.current++; standaloneOrderLoaded.current = false; navigation.current++; transition.current?.skipTransition(); setScope(readScope()); setOrganizing(organizingLibrary()); const params = new URLSearchParams(location.search); setFilter(params.get("status") || "all"); setLyricsFilter((params.get("lyrics") || "all") as LyricsMatchState | "all"); setScriptFilter(readScriptFilter()); setSort(params.get("sort") === "attention" ? "attention" : "name"); setQuery(params.get("q") || ""); setOffset(0); setDetailID(undefined); setAuditionID(undefined); setLyricsID(lyricsPageTrack()); setOptionsOpen(false); setLyricsOrder([]); setCoverID(undefined); setTool(undefined); setEditorDirty(false); };
+    const back = () => { if (maintenanceDirtyRef.current) { setMaintenanceRevision(value => value + 1); setMaintenanceLyricsDirty(false); setMaintenanceCoversDirty(false); } reviewRequest.current++; stepRequest.current++; standaloneOrderLoaded.current = false; navigation.current++; transition.current?.skipTransition(); setScope(readScope()); setOrganizing(organize || organizingLibrary()); const params = new URLSearchParams(location.search); setFilter(params.get("status") || "all"); setLyricsFilter((params.get("lyrics") || "all") as LyricsMatchState | "all"); setScriptFilter(readScriptFilter()); setSort(params.get("sort") === "attention" ? "attention" : "name"); setQuery(params.get("q") || ""); setOffset(0); setDetailID(undefined); setAuditionID(undefined); setLyricsID(lyricsPageTrack()); setOptionsOpen(false); setLyricsOrder([]); setCoverID(undefined); setTool(undefined); setEditorDirty(false); };
     window.addEventListener("popstate", back);
     window.addEventListener("route-changed", back);
     return () => { window.removeEventListener("popstate", back); window.removeEventListener("route-changed", back); };
@@ -248,7 +248,6 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     reviewRequest.current++; stepRequest.current++; setLyricsOrder([]);
     setDetailID(undefined); setLyricsID(undefined); setAuditionID(undefined); setCoverID(undefined); setTool(undefined);
     const params = new URLSearchParams({ view: next.view });
-    if (organizing) params.set("mode", "organize");
     if (next.artist !== undefined) params.set("artist", next.artist);
     if (next.album !== undefined) params.set("album", next.album);
     if (query.trim()) params.set("q", query.trim());
@@ -256,7 +255,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     if (lyricsFilter !== "all") params.set("lyrics", lyricsFilter);
     if (scriptFilter !== "all") params.set("lyrics_script", scriptFilter);
     if (sort !== "name") params.set("sort", sort);
-    history.pushState(null, "", `/library?${params}`);
+    history.pushState(null, "", `${organizing ? "/organize" : "/library"}?${params}`);
     window.dispatchEvent(new Event("url-changed"));
     transition.current?.skipTransition();
     const revision = ++navigation.current;
@@ -280,16 +279,15 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     }
     if (query.trim()) params.set("q", query.trim()); else params.delete("q");
     const search = params.toString();
-    history.replaceState(null, "", `/library${search ? `?${search}` : ""}${location.hash}`);
+    history.replaceState(null, "", `${organizing ? "/organize" : "/library"}${search ? `?${search}` : ""}${location.hash}`);
     window.dispatchEvent(new Event("url-changed"));
   }, [filter, lyricsFilter, scriptFilter, sort, query]);
   function changeMode(next: boolean) {
-    setOrganizing(next);
-    const params = new URLSearchParams(location.search);
-    if (next) params.set("mode", "organize"); else params.delete("mode");
+    if (!confirmEditorClose(true)) return;
     const hash = !next && ["#maintenance-workbench", "#library-comparison", "#lyrics-maintenance"].includes(location.hash) ? "" : location.hash;
-    history.replaceState(null, "", `/library?${params}${hash}`);
+    history.pushState(null, "", `${next ? "/organize" : "/library"}${location.search}${hash}`);
     window.dispatchEvent(new Event("url-changed"));
+    window.dispatchEvent(new Event("route-changed"));
   }
   function confirmEditorClose(includeMaintenance = false) {
     if (editorBusy) return false;
@@ -457,7 +455,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   }
   return <>
     <ResourceWarning error={error} retry={retry} />
-    <PageHeading><div className="library-page-title"><h1 id="library-title" tabIndex={-1}>{t("app.library")}</h1><span className="library-description">{t("library.trackCount", { count: data.counts.tracks })}</span></div>
+    <PageHeading><div className="library-page-title"><h1 id="library-title" tabIndex={-1}>{t(organizing ? "app.organize" : "app.library")}</h1><span className="library-description">{organizing ? t("organize.description") : t("library.trackCount", { count: data.counts.tracks })}</span></div>
       <div className="library-workspace-modes" role="group" aria-label={t("library.workspace")}>
         <Button variant="ghost" aria-pressed={!organizing} disabled={editorBusy} onClick={() => changeMode(false)}><Disc3 size={16} />{t("library.modeBrowse")}</Button>
         <Button variant="ghost" aria-pressed={organizing} disabled={editorBusy} onClick={() => changeMode(true)}><Wrench size={16} />{t("library.modeOrganize")}</Button>
@@ -497,8 +495,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
           if (editorBusy || busy || !confirmEditorClose(true)) return;
           setSelected(new Set()); setCoverID(undefined);
           const params = new URLSearchParams(search);
-          if (organizing) params.set("mode", "organize");
-          history.pushState(null, "", `/library?${params}`);
+          history.pushState(null, "", `${organizing ? "/organize" : "/library"}?${params}`);
           window.dispatchEvent(new Event("url-changed"));
           window.dispatchEvent(new Event("route-changed"));
         }} />

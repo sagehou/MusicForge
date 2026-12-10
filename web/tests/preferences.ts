@@ -42,7 +42,8 @@ export async function openSelectionActions(page: Page) {
 }
 
 export async function openWorkbench(page: Page, view: "lyrics" | "covers" | "issues" | "loudness" | "suggestions" | "history" | "storage" = "lyrics") {
-  if (!await page.locator("#maintenance-workbench").isVisible()) await page.locator(".library-workspace-modes > button").nth(1).click();
+  if (!await page.locator("#maintenance-workbench").isVisible()) await page.getByRole("button", { name: "Organize", exact: true }).click();
+  await expect(page.locator("#maintenance-workbench")).toBeVisible();
   await page.locator(`#workbench-${view}`).click();
   await expect(page.locator(`#workbench-panel-${view}`)).toBeVisible();
 }

@@ -84,7 +84,7 @@ function FailureGroups({ notify, refresh }: { notify: Notice; refresh: () => voi
   }
   const destinations: Record<FailureReason, { href: string; label: MessageKey }> = {
     permission: { href: "/settings?section=library", label: "overview.openSettings" },
-    space: { href: "/library#maintenance-workbench", label: "failures.openTools" },
+    space: { href: "/organize#maintenance-workbench", label: "failures.openTools" },
     storage: { href: "/settings?section=library", label: "overview.openSettings" },
     rate_limit: { href: "#maintenance-progress", label: "failures.openProgress" },
     network: { href: "/settings?section=integrations", label: "overview.openSettings" },

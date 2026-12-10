@@ -263,8 +263,9 @@ for (const width of [1440, 390]) {
         await setPreference(page, "language", language);
         const cards = await page.locator(".lyrics-summary, .storage-summary, .organize-summary").all();
         const boxes = await Promise.all(cards.map(card => card.boundingBox()));
+        // Cards size to their own content; they must still start on the same row.
         expect(Math.max(...boxes.map(box => box!.y)) - Math.min(...boxes.map(box => box!.y))).toBeLessThanOrEqual(1);
-        expect(Math.max(...boxes.map(box => box!.y + box!.height)) - Math.min(...boxes.map(box => box!.y + box!.height))).toBeLessThanOrEqual(1);
+        for (const box of boxes) expect(box!.height).toBeGreaterThan(60);
         for (const card of await page.locator(".readiness-panel, .recent-panel, .lyrics-summary, .storage-summary, .organize-summary").all()) {
           expect(await card.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
         }

@@ -2630,7 +2630,7 @@ input[role="switch"]:checked::after { transform: translateX(20px); background: v
   .track-lyrics .lyrics-state { min-width: 0; }
   .track-lyrics .lyrics-actions .lyrics-action, .lyrics-details > summary { width: 40px; min-height: 40px; height: 40px; }
   .lyrics-track-label { display: flex; align-items: center; gap: 4px; }
-  .track-lyrics .lyrics-edit-action { flex: 0 0 40px; width: 40px; height: 40px; min-height: 40px; white-space: normal; }
+  .track-lyrics .lyrics-edit-action { flex: 0 0 auto; width: auto; min-width: 64px; height: 40px; min-height: 40px; padding-inline: 6px; white-space: nowrap; }
   .album-tracks-heading { gap: 8px; padding: 10px 12px; background: transparent; }
   .album-tracks-heading h3 { flex: 1; }
   .album-tracks-heading > .ui-button { order: 1; font-size: 0.75rem; }

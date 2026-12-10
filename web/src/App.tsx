@@ -112,14 +112,12 @@ export function App() {
     const timer = setInterval(visible, 30 * 60 * 1000);
     window.addEventListener("popstate", pop, true); window.addEventListener("session-expired", expired);
     window.addEventListener("url-changed", url);
-    window.addEventListener("route-changed", url);
     window.addEventListener("session-updated", updated); window.addEventListener("pageshow", restored);
     document.addEventListener("visibilitychange", visible);
     return () => {
       clearInterval(timer);
       window.removeEventListener("popstate", pop, true); window.removeEventListener("session-expired", expired);
       window.removeEventListener("url-changed", url);
-      window.removeEventListener("route-changed", url);
       window.removeEventListener("session-updated", updated); window.removeEventListener("pageshow", restored);
       document.removeEventListener("visibilitychange", visible);
     };
@@ -163,7 +161,7 @@ export function App() {
     history.pushState(null, "", url.pathname + search + url.hash);
     currentURL.current = location.pathname + location.search + location.hash;
     setPage(url.pathname);
-    window.dispatchEvent(new CustomEvent("route-changed", { detail: { url: url.pathname + search + url.hash } }));
+    window.dispatchEvent(new Event("route-changed"));
   }
   if (!me) return <div className="auth-layout"><AppearanceControls /><Loading error={authError} />{authError && <Button onClick={() => void loadMe()}>{t("app.reconnect")}</Button>}</div>;
   if (!me.authenticated) return <Auth me={me} done={loadMe} recoveryError={authError} />;

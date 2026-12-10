@@ -604,7 +604,6 @@ input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible
   --overview-padding: 20px 22px;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: start;
   gap: var(--overview-gap);
 }
 .overview-page > .page-heading, .overview-page > .banner { grid-column: 1 / -1; margin-bottom: 0; }
@@ -941,7 +940,7 @@ input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible
 /* Bottom cards: Lyrics, Storage, Organize */
 .lyrics-summary, .storage-summary, .organize-summary {
   grid-column: span 4;
-  align-self: start;
+  align-self: stretch;
   min-width: 0;
   margin: 0;
   padding: var(--overview-padding);
@@ -1221,12 +1220,12 @@ input:not([type="checkbox"], [type="radio"]):focus-visible, select:focus-visible
 }
 .overview-attention > .section-heading { flex: none; min-height: 0; margin: 0; }
 .overview-attention .attention-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1; gap: 6px; margin: 0; }
-.overview-attention .attention-list > a { min-height: 36px; padding: 4px 10px; background: transparent; border: 1px solid transparent; }
-.overview-attention .attention-list > a:hover { background: var(--hover); }
+.overview-attention .attention-list > a { min-height: 36px; padding: 4px 10px; background: var(--subtle); }
 
 @media (min-width: 601px) {
   .overview-page > .page-heading { min-height: 64px; padding-block: 18px 6px; }
   .readiness-panel { min-height: 324px; }
+  .lyrics-summary, .storage-summary, .organize-summary { min-height: 232px; }
   .overview-page .attention-list { justify-content: center; gap: 4px; }
   .overview-page .attention-list > a { min-height: 36px; }
 }

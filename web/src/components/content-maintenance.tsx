@@ -14,7 +14,7 @@ import { InfoHint } from "./info-hint";
 
 export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChange, onDirtyChange, busy, openEditor }: {
   kind: "lyrics" | "covers"; sources: Source[]; notify: Notice; refresh: (saved?: { id: number; lyrics: LyricsStatus }) => void;
-  onBusyChange: (busy: boolean) => void; onDirtyChange: (dirty: boolean) => void; busy: boolean; openEditor: (confirmed?: boolean) => boolean;
+  onBusyChange: (busy: boolean) => void; onDirtyChange: (dirty: boolean) => void; busy: boolean; openEditor: (confirmed?: boolean) => boolean | Promise<boolean>;
 }) {
   const { t, number } = useI18n();
   const confirm = useConfirm();

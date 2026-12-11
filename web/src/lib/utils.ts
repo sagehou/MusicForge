@@ -4,9 +4,9 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Job } from "../types";
 export function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)); }
 // An Enter that confirms an IME candidate must not also submit the field.
-export function isComposing(event: { nativeEvent: { isComposing?: boolean; keyCode?: number } }) {
+export function isComposing(event: { nativeEvent: Event }) {
   const native = event.nativeEvent;
-  return Boolean(native.isComposing) || native.keyCode === 229;
+  return Boolean((native as InputEvent).isComposing) || (native as KeyboardEvent).keyCode === 229;
 }
 // Arrow keys move focus across a radiogroup whose items carry a roving tabindex.
 export function radioGroupKeys(event: ReactKeyboardEvent<HTMLElement>) {

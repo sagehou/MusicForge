@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { Button } from "./ui/button";
 
 export function InlineDetails({ id, title, subtitle, children, close, returnFocusID, closeLabel, busy = false, actions, className = "" }: {
-  id: string; title: string; subtitle?: string; children: ReactNode; close: () => void | Promise<void>; returnFocusID: string; closeLabel?: string;
+  id: string; title: string; subtitle?: string; children: ReactNode; close: () => void | Promise<unknown>; returnFocusID: string; closeLabel?: string;
   busy?: boolean; actions?: ReactNode; className?: string;
 }) {
   const { t } = useI18n();

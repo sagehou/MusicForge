@@ -1,5 +1,5 @@
 import { routeLibrary } from "./library-fixture";
-import { selectLibraryPage, openSelectionActions, setPreference } from "./preferences";
+import { selectLibraryPage, openSelectionActions, setPreference, acceptConfirm } from "./preferences";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -82,13 +82,15 @@ test("missing records have confirmed individual, selected and all cleanup with p
   await expect(page.getByLabel("Select Track 1", { exact: true })).toHaveCount(0);
   await expect(retained).toBeVisible();
   await page.getByRole("button", { name: "Remove missing records", exact: true }).click();
+  await acceptConfirm(page);
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1]).toEqual({ all: true });
   await setPreference(page, "language", "zh-CN");
   await page.getByRole("table").getByRole("button", { name: "移除记录", exact: true }).click();
+  await expect(page.locator(".confirm-dialog")).toContainText("不会删除文件或任务历史");
+  await acceptConfirm(page);
   await expect.poll(() => requests.length).toBe(3);
   expect(requests[2]).toEqual({ ids: [5] });
-  expect(dialogs.at(-1)).toContain("不会删除文件或任务历史");
   await expect(page.locator(".toast")).toContainText("已移除 0 条库记录；跳过 1 条受保护的记录");
 });
 

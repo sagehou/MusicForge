@@ -202,7 +202,7 @@ function candidateDuration(value: number) {
   return seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "—";
 }
 
-export function LyricsPicker({ source, notify, close, saved, previous, next, onBusyChange, standalone = false, returnFocusID = `track-lyrics-trigger-${source.id}`, panelID = `track-lyrics-${source.id}` }: { source: Source; notify: Notice; close: () => void; saved: (lyrics: LyricsStatus, advance: boolean) => void; previous?: () => void; next?: () => void; onBusyChange: (busy: boolean) => void; standalone?: boolean; returnFocusID?: string; panelID?: string }) {
+export function LyricsPicker({ source, notify, close, saved, previous, next, onBusyChange, standalone = false, returnFocusID = `track-lyrics-trigger-${source.id}`, panelID = `track-lyrics-${source.id}` }: { source: Source; notify: Notice; close: () => void | Promise<unknown>; saved: (lyrics: LyricsStatus, advance: boolean) => void; previous?: () => void; next?: () => void; onBusyChange: (busy: boolean) => void; standalone?: boolean; returnFocusID?: string; panelID?: string }) {
   const { t, errorMessage, locale } = useI18n();
   const options = useResource<LyricsResponse>("/lyrics");
   const providers = useMemo(() => options.data?.options.providers ?? [...defaultOnlineProviders], [options.data?.options.providers]);

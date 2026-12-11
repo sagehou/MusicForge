@@ -11,7 +11,7 @@ import { useRevealPreview } from "./use-reveal-preview";
 
 type LyricsAssociation = { path: string; text: string; fingerprint: string; required: boolean };
 
-export function LyricsEditor({ id, position, audition, canAudition, preview, saved, close, onBusyChange, onDirtyChange, embedded = false }: { id: number; position: number; audition: (time: number) => void; canAudition: boolean; preview: (text: string) => void; saved: (text: string) => void; close: () => void; onBusyChange: (busy: boolean) => void; onDirtyChange?: (dirty: boolean) => void; embedded?: boolean }) {
+export function LyricsEditor({ id, position, audition, canAudition, preview, saved, close, onBusyChange, onDirtyChange, embedded = false }: { id: number; position: number; audition: (time: number) => void; canAudition: boolean; preview: (text: string) => void; saved: (text: string) => void; close: () => void | Promise<unknown>; onBusyChange: (busy: boolean) => void; onDirtyChange?: (dirty: boolean) => void; embedded?: boolean }) {
   const { t, errorMessage } = useI18n();
   const confirm = useConfirm();
   const [token, setToken] = useState("");

@@ -64,7 +64,7 @@ function initialWorkbenchView(): WorkbenchView { return location.hash === "#main
 export function MaintenanceWorkbench({ active, revision, scopeQuery, scope, inventory, selected, select, notify, busy, onBusyChange, onLyricsDirtyChange, onCoversDirtyChange, openEditor }: {
   active: boolean; revision: number; scopeQuery: string; scope?: "album" | "artist"; inventory: LyricsInventory;
   selected: Source[]; select: (ids: number[]) => void; notify: Notice; busy: boolean;
-  onBusyChange: (busy: boolean) => void; onLyricsDirtyChange: (dirty: boolean) => void; onCoversDirtyChange: (dirty: boolean) => void; openEditor: (confirmed?: boolean) => boolean;
+  onBusyChange: (busy: boolean) => void; onLyricsDirtyChange: (dirty: boolean) => void; onCoversDirtyChange: (dirty: boolean) => void; openEditor: (confirmed?: boolean) => boolean | Promise<boolean> | Promise<boolean>;
 }) {
   const { t } = useI18n();
   const workbench = useRef<HTMLElement>(null);
@@ -94,7 +94,7 @@ export function MaintenanceWorkbench({ active, revision, scopeQuery, scope, inve
 function WorkbenchContent({ scopeQuery, scope, inventory, selected, select, notify, view, views, busy, onBusyChange, onLyricsDirtyChange, onCoversDirtyChange, openEditor }: {
   scopeQuery: string; scope?: "album" | "artist"; inventory: LyricsInventory; selected: Source[]; select: (ids: number[]) => void;
   notify: Notice; view: WorkbenchView; views: Set<WorkbenchView>; busy: boolean;
-  onBusyChange: (busy: boolean) => void; onLyricsDirtyChange: (dirty: boolean) => void; onCoversDirtyChange: (dirty: boolean) => void; openEditor: (confirmed?: boolean) => boolean;
+  onBusyChange: (busy: boolean) => void; onLyricsDirtyChange: (dirty: boolean) => void; onCoversDirtyChange: (dirty: boolean) => void; openEditor: (confirmed?: boolean) => boolean | Promise<boolean> | Promise<boolean>;
 }) {
   const { t } = useI18n();
   const resource = useResource<Source[]>(`/library/scope?${scopeQuery}`, true, true);

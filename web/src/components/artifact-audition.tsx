@@ -49,9 +49,8 @@ export function CandidateAudition({ source }: { source: Source }) {
   </details>;
 }
 
-export function ArtifactAudition({ source, close, editLyrics = false, onBusyChange, onDirtyChange }: { source: Source; close: () => void; editLyrics?: boolean; onBusyChange: (busy: boolean) => void; onDirtyChange: (dirty: boolean) => void }) {
+export function ArtifactAudition({ source, close, editLyrics = false, onBusyChange, onDirtyChange }: { source: Source; close: () => void | Promise<unknown>; editLyrics?: boolean; onBusyChange: (busy: boolean) => void; onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useI18n();
-  const confirm = useConfirm();
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   useEffect(() => { onBusyChange(busy); return () => onBusyChange(false); }, [busy, onBusyChange]);
@@ -78,6 +77,7 @@ function LoadAudition({ source, reload, editLyrics, busy, onBusyChange, onDirtyC
 
 function AudioPreview({ data, source, reload, editLyrics, busy, onBusyChange, onDirtyChange }: { data: Audition; source: Source; reload: () => void; editLyrics: boolean; busy: boolean; onBusyChange: (busy: boolean) => void; onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const audio = useRef<HTMLAudioElement>(null);
   const lyrics = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);

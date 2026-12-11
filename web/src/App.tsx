@@ -275,6 +275,7 @@ function TaskGroup({ jobKind, jobs, expanded, children }: { jobKind: string; job
 
 function Jobs({ notify }: { notify: Notice }) {
   const { t, status, kind, date, fullDate, errorMessage } = useI18n();
+  const confirm = useConfirm();
   const [offset, setOffset] = useState(0); const [filter, setFilter] = useState("all"); const [expanded, setExpanded] = useState<number | string | undefined>(taskFromURL); const [selected, setSelected] = useState<Set<number | string>>(new Set()); const [busy, setBusy] = useState(false); const [allSelected, setAllSelected] = useState(false);
   const { data, error, retry: retryResource } = useResource<{ jobs: Job[]; total: number }>(`/jobs?offset=${offset}&limit=100&state=${filter}&include_repairs=true`, 2000);
   useEffect(() => {
@@ -357,6 +358,7 @@ function Jobs({ notify }: { notify: Notice }) {
 type SettingsResponse = { settings: Settings; configured: { webhook: boolean; nav_password: boolean; oidc_secret: boolean; notification_token?: boolean }; maintenance?: MaintenanceOptions; lidarr?: { url: string; key_configured: boolean }; public_url: string; allowed_origins: string[] };
 function settingsSection() { const value = new URLSearchParams(location.search).get("section") || "library"; return ["library", "encoding", "lyrics", "integrations", "security"].includes(value) ? value : "library"; }
 function SettingsPage({ me, notify, logout, notification, onDirtyChange }: { me: Me; notify: Notice; logout: () => Promise<void>; notification: ReactNode; onDirtyChange: (dirty: boolean) => void }) {
+  const confirm = useConfirm();
   const { t } = useI18n();
   const { data, error, retry: retryResource } = useResource<SettingsResponse>("/settings");
   const [section, setSection] = useState(settingsSection);

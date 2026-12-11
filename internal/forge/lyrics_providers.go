@@ -133,7 +133,9 @@ func candidateIdentity(candidate lyricsCandidate, source Source) (bool, bool) {
 }
 
 // A conservative script hint, not language identification or text conversion.
-// Shared Han characters remain unknown; kana/Hangul are never labelled Chinese.
+// Kana, Hangul and Latin letters are detected by rune range; shared Han
+// characters stay simplified or traditional, and French is only a heuristic
+// because it shares the Latin script with English.
 var lyricsScriptForms = func() map[rune]rune {
 	forms := map[rune]rune{}
 	for _, pair := range strings.Fields("這这 來来 時时 愛爱 說说 聽听 風风 雲云 夢梦 歸归 遠远 還还 讓让 從从 開开 關关 會会 過过 無无 為为 裡里 後后 個个 們们 點点 葉叶 淚泪 歲岁 亂乱 對对 難难 見见 觸触 覺觉 樂乐 歡欢 聲声 燈灯 轉转 動动 飛飞 願愿 隨随 給给 總总 記记 憶忆 間间 門门 問问 題题 顏颜 擁拥 體体 溫温 寫写 畫画 線线 終终 結结 絲丝 紅红 綠绿 藍蓝 黃黄 頭头 隻只 變变 幾几 麼么 嗎吗 於于 與与 錯错 尋寻 親亲 輕轻 輪轮 迴回 儘尽 盡尽 絕绝 將将 兩两 萬万 連连 國国 鄉乡 處处 讀读 書书 學学 長长 語语 銀银 邊边 靜静 陽阳 陰阴 熱热 龍龙 馬马 車车 鄧邓 麗丽 華华 寶宝 貝贝 廣广 雙双 傷伤 隱隐 請请 應应 許许 諾诺 識识 實实 現现 證证 擔担 懷怀 賴赖 敗败 戰战 勝胜 計计 劃划 傳传 統统 緣缘 練练 獨独 擇择 壞坏 遲迟 遺遗 謝谢 輸输 贏赢 絢绚 爛烂 燦灿 確确 載载 機机 卻却 戀恋") {
@@ -165,10 +167,23 @@ func lyricsScript(text string) string {
 		}
 	}
 	text = strings.Join(lines, "\n")
+	japanese, korean, latin := 0, 0, 0
 	for _, r := range text {
-		if unicode.In(r, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
-			return "unknown"
+		switch {
+		case unicode.In(r, unicode.Hiragana, unicode.Katakana):
+			japanese++
+		case unicode.In(r, unicode.Hangul):
+			korean++
+		case unicode.In(r, unicode.Latin):
+			latin++
 		}
+	}
+	// Kana and Hangul identify the language on their own; Han characters are not unique to Japanese.
+	if japanese > 0 {
+		return "japanese"
+	}
+	if korean > 0 {
+		return "korean"
 	}
 	simplified, traditional := 0, 0
 	for _, r := range text {
@@ -186,8 +201,18 @@ func lyricsScript(text string) string {
 	if traditional > 0 && simplified == 0 {
 		return "traditional"
 	}
+	if simplified == 0 && traditional == 0 && latin > 0 {
+		if frenchLyrics.MatchString(strings.ToLower(text)) {
+			return "french"
+		}
+		return "english"
+	}
 	return "unknown"
 }
+
+// French lyrics carry accented letters or high-frequency function words that
+// English does not; both share the Latin script, so no rune range separates them.
+var frenchLyrics = regexp.MustCompile(`[àâçéèêëîïôùûüœ]|\b(?:les?|des?|une?|dans|pour|avec|vous|nous|elle|il|que|qui|pas|sur|mon|ton|son)\b`)
 
 func rankLyricsCandidates(candidates []lyricsCandidate, source Source) {
 	for i := range candidates {

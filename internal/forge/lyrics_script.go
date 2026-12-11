@@ -70,7 +70,7 @@ func (a *App) annotateLyricsScripts(ctx context.Context, sources []Source) error
 			continue
 		}
 		entry, ok := files[record.Path]
-		if record.Version == 1 && record.Output == output && record.AudioSignature == signature && record.Path == lyricsRel(output) && ok && entry.ID == id && entry.Pending == "" && record.Signature == entry.Signature && (record.Script == "simplified" || record.Script == "traditional" || record.Script == "unknown") {
+		if record.Version == 1 && record.Output == output && record.AudioSignature == signature && record.Path == lyricsRel(output) && ok && entry.ID == id && entry.Pending == "" && record.Signature == entry.Signature && (record.Script == "simplified" || record.Script == "traditional" || record.Script == "japanese" || record.Script == "korean" || record.Script == "english" || record.Script == "french" || record.Script == "unknown") {
 			scripts[id] = record
 		}
 	}

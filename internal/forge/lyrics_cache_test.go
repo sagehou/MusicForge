@@ -233,9 +233,14 @@ func TestLyricsRecommendationUsesMetadataAndScriptWithoutGuessing(t *testing.T) 
 	if _, _, state, _ := a.chooseLyrics(context.Background(), source, []lyricsCandidate{simplified, traditional}, lyricsBatchOptions{MinScore: defaultLyricsMinScore}); state != "needs_review" {
 		t.Fatal("script preference erased conflicting timing", state)
 	}
-	for _, text := range []string{"[ti:爱这风云]\n[00:01.00]hello", "[00:01.00]爱してる", "[00:01.00]하늘과爱", "[00:01.00]你好"} {
-		if script := lyricsScript(text); script != "unknown" {
-			t.Fatal("guessed Chinese script", text, script)
+	for text, want := range map[string]string{
+		"[ti:爱这风云]\n[00:01.00]hello": "english",
+		"[00:01.00]爱してる":            "japanese",
+		"[00:01.00]하늘과爱":            "korean",
+		"[00:01.00]你好":               "unknown",
+	} {
+		if script := lyricsScript(text); script != want {
+			t.Fatalf("script for %q = %q, want %q", text, script, want)
 		}
 	}
 }
@@ -329,5 +334,20 @@ func TestLyricsSearchCacheIsBoundedAndPrunesExpiredRecords(t *testing.T) {
 	}
 	if err = a.reads.QueryRow("SELECT count(*) FROM meta WHERE key='lyrics-search:99:513'").Scan(&count); err != nil || count != 0 {
 		t.Fatal("expired entry retained", count, err)
+	}
+}
+
+func TestLyricsScriptSeparatesLanguagesSharingLatinAndHan(t *testing.T) {
+	for text, want := range map[string]string{
+		"[00:01.00]君の知らない物語":   "japanese",
+		"[00:01.00]사랑은 언제나":    "korean",
+		"[00:01.00]Here comes the sun": "english",
+		"[00:01.00]Je t'aime encore":  "french",
+		"[00:01.00]愛這風雲":            "traditional",
+		"[00:01.00]爱着":              "unknown",
+	} {
+		if script := lyricsScript(text); script != want {
+			t.Fatalf("script for %q = %q, want %q", text, script, want)
+		}
 	}
 }

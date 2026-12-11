@@ -23,7 +23,7 @@ type libraryQuery struct {
 func parseLibraryQuery(values url.Values) (libraryQuery, error) {
 	q := libraryQuery{View: values.Get("view"), Artist: values.Get("artist"), Album: values.Get("album"), HasAlbum: values.Has("album"), Search: strings.ToLower(strings.TrimSpace(values.Get("q"))), Status: values.Get("status"), Lyrics: values.Get("lyrics"), Script: values.Get("lyrics_script"), Sort: values.Get("sort"), Locale: values.Get("locale")}
 	invalid := errors.New("Invalid library filters or page")
-	if len(values.Encode()) > 4096 || len(q.Search) > 1024 || !slices.Contains([]string{"", "tracks", "albums", "artists"}, q.View) || !slices.Contains(append([]string{"", "all"}, libraryPriority...), q.Status) || !slices.Contains([]string{"", "all", "ready", "unchecked", "not_found", "instrumental", "needs_review", "failed"}, q.Lyrics) || !slices.Contains([]string{"", "all", "traditional", "simplified", "unknown", "unidentified"}, q.Script) || !slices.Contains([]string{"", "name", "attention"}, q.Sort) {
+	if len(values.Encode()) > 4096 || len(q.Search) > 1024 || !slices.Contains([]string{"", "tracks", "albums", "artists"}, q.View) || !slices.Contains(append([]string{"", "all"}, libraryPriority...), q.Status) || !slices.Contains([]string{"", "all", "ready", "unchecked", "not_found", "instrumental", "needs_review", "failed"}, q.Lyrics) || !slices.Contains([]string{"", "all", "traditional", "simplified", "japanese", "korean", "english", "french", "unknown", "unidentified"}, q.Script) || !slices.Contains([]string{"", "name", "attention"}, q.Sort) {
 		return q, invalid
 	}
 	if q.View == "" {

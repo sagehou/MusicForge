@@ -168,7 +168,7 @@ function LyricsProviderOptions({ providers, disabled, change }: { providers: Onl
 
 // Compact mark for the lyrics script; the full label stays in the tooltip.
 function scriptMark(script: string) {
-  return ({ simplified: "简", traditional: "繁", unknown: "?", unidentified: "—" } as Record<string, string>)[script] ?? "?";
+  return ({ simplified: "简", traditional: "繁", japanese: "日", korean: "韩", english: "英", french: "法", unknown: "?", unidentified: "—" } as Record<string, string>)[script] ?? "?";
 }
 
 export function LyricsTrack({ source, notify, onChoose, onEdit, expanded = false, editing = false, disabled = false }: { source: Source; notify: Notice; onChoose: () => void; onEdit: () => void; expanded?: boolean; editing?: boolean; disabled?: boolean }) {

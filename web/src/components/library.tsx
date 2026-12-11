@@ -127,7 +127,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   const search = useDeferredValue(query.trim().toLocaleLowerCase(locale));
   const [filter, setFilter] = useState(() => new URLSearchParams(location.search).get("status") || "all");
   const [lyricsFilter, setLyricsFilter] = useState<LyricsMatchState | "all">(() => { const value = new URLSearchParams(location.search).get("lyrics"); return lyricsMatchStates.includes(value as LyricsMatchState) ? value as LyricsMatchState : "all"; });
-  const scriptFilters = ["all", "traditional", "simplified", "unknown", "unidentified"] as const;
+  const scriptFilters = ["all", "traditional", "simplified", "japanese", "korean", "english", "french", "unknown", "unidentified"] as const;
   type ScriptFilter = typeof scriptFilters[number];
   function readScriptFilter(): ScriptFilter { const value = new URLSearchParams(location.search).get("lyrics_script"); return scriptFilters.includes(value as ScriptFilter) ? value as ScriptFilter : "all"; }
   const [scriptFilter, setScriptFilter] = useState<ScriptFilter>(readScriptFilter);

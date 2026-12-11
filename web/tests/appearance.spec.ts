@@ -40,7 +40,7 @@ test("default albums, compact headings and the text account link retain settings
   await setup(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library");
-  await expect(page.getByRole("button", { name: /^Albums/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: /^Albums/ })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".library-group")).toHaveCount(1);
   await expect(page.locator("html")).toHaveAttribute("data-palette", "apple");
   const header = await page.locator(".page-heading").boundingBox();
@@ -68,12 +68,19 @@ test("default albums, compact headings and the text account link retain settings
   await expect(page.locator("#main-navigation a")).toHaveCount(5);
   await expect(page.locator(".sidebar-shortcuts")).toHaveCount(0);
   for (const [label, view] of [["All songs", "tracks"], ["All artists", "artists"], ["Albums", "albums"]]) {
-    const control = page.getByRole("button", { name: new RegExp(`^${label}`) });
+    const control = page.getByRole("radio", { name: new RegExp(`^${label}`) });
+    // Selection changes tone only; every tab must keep its geometry so neighbours never shift.
+    const layout = () => page.locator(".library-navigation .segmented button").evaluateAll(nodes => nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      return [node.textContent!.trim(), Math.round(box.x), Math.round(box.width)];
+    }));
+    const before = await layout();
     await control.click();
     await expect(page).toHaveURL(new RegExp(`view=${view}`));
-    await expect(control).toHaveAttribute("aria-pressed", "true");
+    await expect(control).toHaveAttribute("aria-checked", "true");
+    expect(await layout()).toEqual(before);
   }
-  await page.getByRole("button", { name: /^All songs/ }).click();
+  await page.getByRole("radio", { name: /^All songs/ }).click();
   await openLibraryOptions(page);
   await page.getByLabel("Filter by lyrics status", { exact: true }).selectOption("needs_review");
   await expect(page).toHaveURL(/lyrics=needs_review/);
@@ -173,6 +180,13 @@ test("partial selection, keyboard focus and settings switches stay usable", asyn
   await expect(first).toBeChecked();
   await expect(page.locator(".track-table tr.selected")).toHaveCount(1);
   expect(await all.evaluate(element => (element as HTMLInputElement).indeterminate)).toBe(true);
+  // Compact row icons keep a 28px box but extend the pointer target to 32px.
+  const icon = page.locator(".track-output .ui-button").first();
+  expect(await icon.evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(32);
+  expect(await icon.evaluate(element => {
+    const overlay = getComputedStyle(element, "::after");
+    return [parseFloat(overlay.width), parseFloat(overlay.height)];
+  })).toEqual([32, 32]);
   await first.focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
@@ -222,7 +236,8 @@ test("partial selection, keyboard focus and settings switches stay usable", asyn
   const save = page.getByRole("button", { name: "Save settings", exact: true });
   await expect(save).toBeDisabled();
   await page.screenshot({ path: "test-results/appearance-disabled-save.png", animations: "disabled" });
-  const toggle = page.getByRole("switch");
+  // Saving is what persists this preference, so it is a form checkbox rather than a switch.
+  const toggle = page.getByRole("checkbox", { name: "Enable library scanning and background jobs", exact: true });
   await toggle.uncheck();
   await expect(toggle).not.toBeChecked();
   await expect(save).toBeEnabled();

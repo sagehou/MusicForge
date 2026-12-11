@@ -5,15 +5,17 @@ import { useI18n } from "../i18n";
 import type { Source } from "../types";
 import type { Notice } from "./resource";
 import { Button } from "./ui/button";
+import { useConfirm } from "./confirm";
 
 type RepairTarget = Pick<Source, "id" | "hash" | "can_repair" | "repair">;
 
 export function BatchRepairButton({ sources, notify, refresh, disabled = false }: { sources: RepairTarget[]; notify: Notice; refresh: () => void; disabled?: boolean }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const eligible = sources.filter(source => source.can_repair && source.hash && source.repair?.state !== "running");
   async function start() {
-    if (!window.confirm(t("repair.bulkConfirm", { count: eligible.length }))) return;
+    if (!await confirm({ message: "repair.bulkConfirm", params: { count: eligible.length }, confirm: "repair.start" })) return;
     setBusy(true);
     try {
       const result = await api<{ queued: number; skipped: number }>("/library/repair", "POST", { tracks: eligible.map(source => ({ id: source.id, hash: source.hash })) });
@@ -27,12 +29,13 @@ export function BatchRepairButton({ sources, notify, refresh, disabled = false }
 
 export function RepairControls({ source, notify, refresh, compact = false }: { source: Source; notify: Notice; refresh: () => void; compact?: boolean }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const repair = source.repair;
   if (!source.can_repair && !repair && !source.possibly_damaged) return null;
   if (source.possibly_damaged && source.status === "possibly_damaged" && repair?.state !== "running") return null;
   async function start() {
-    if (!window.confirm(t("repair.confirm", { title: source.title || source.path }))) return;
+    if (!await confirm({ message: "repair.confirm", params: { title: source.title || source.path }, confirm: "repair.start" })) return;
     setBusy(true);
     try {
       await api(`/library/${source.id}/repair`, "POST", { hash: source.hash });

@@ -1,6 +1,6 @@
 import type { LibraryPage } from "../src/library-data";
 import { routeLibrary, libraryFixture } from "./library-fixture";
-import { setPreference, openAccount } from "./preferences";
+import { setPreference, openAccount, acceptConfirm, dismissConfirm } from "./preferences";
 import { test, expect, type Page } from "@playwright/test";
 
 const me = { initialized: true, authenticated: true, username: "admin", method: "local", csrf: "test", oidc: false, version: "test" };
@@ -84,8 +84,8 @@ test("settings sections preserve drafts, reveal invalid controls, discard and sa
   await page.getByRole("tab", { name: "音乐库", exact: true }).click();
   await expect(page.getByLabel("音频源目录", { exact: true })).toHaveValue("/draft/source");
   await expectSaveActionsReachable();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page.getByLabel("音频源目录", { exact: true })).toHaveValue(settings.source);
   await expect(page.getByRole("button", { name: "保存设置", exact: true })).toBeDisabled();
   await expect(page.locator(".settings-dirty-marker")).toHaveCount(0);
@@ -124,16 +124,16 @@ test("settings protect unsaved drafts on browser history and main navigation", a
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   const source = page.getByLabel("Source audio directory", { exact: true });
   await source.fill("/unsaved/source");
-  page.once("dialog", dialog => dialog.dismiss());
   await page.goBack();
+  await dismissConfirm(page);
   await expect(page).toHaveURL(/\/settings/);
   await expect(source).toHaveValue("/unsaved/source");
-  page.once("dialog", dialog => dialog.dismiss());
   await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await dismissConfirm(page);
   await expect(page).toHaveURL(/\/settings/);
   await expect(source).toHaveValue("/unsaved/source");
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -300,6 +300,6 @@ test("large library returns instantly from memory, revalidates with 304 and clea
   await expect.poll(() => reads).toBeGreaterThan(beforeLogin);
   expect(conditionals.at(-1)).toBeUndefined();
   hold = false; release!();
-  await page.getByRole("button", { name: /^All artists/ }).click();
+  await page.getByRole("radio", { name: /^All artists/ }).click();
   await expect(page.locator(".library-group")).toHaveCount(50);
 });

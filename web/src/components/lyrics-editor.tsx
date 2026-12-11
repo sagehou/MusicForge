@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useI18n } from "../i18n";
 import { audioTime, editLyricRow, lyricRows, lyricsTimeline, shiftLyrics, type LyricRow } from "../lyrics-timeline";
 import { Button } from "./ui/button";
+import { useConfirm } from "./confirm";
 import { EditHistory } from "./edit-history";
 import { InfoHint } from "./info-hint";
 import { useRevealPreview } from "./use-reveal-preview";
@@ -12,6 +13,7 @@ type LyricsAssociation = { path: string; text: string; fingerprint: string; requ
 
 export function LyricsEditor({ id, position, audition, canAudition, preview, saved, close, onBusyChange, onDirtyChange, embedded = false }: { id: number; position: number; audition: (time: number) => void; canAudition: boolean; preview: (text: string) => void; saved: (text: string) => void; close: () => void; onBusyChange: (busy: boolean) => void; onDirtyChange?: (dirty: boolean) => void; embedded?: boolean }) {
   const { t, errorMessage } = useI18n();
+  const confirm = useConfirm();
   const [token, setToken] = useState("");
   const [text, setText] = useState("");
   const [initial, setInitial] = useState("");
@@ -102,7 +104,7 @@ export function LyricsEditor({ id, position, audition, canAudition, preview, sav
           <input type="text" dir="auto" value={row.text} disabled={busy} aria-label={t("lyricsEdit.lineText", { line: index + 1 })} onChange={event => editRow(row, row.time, event.target.value)} />
         </div>)}</div>
       </details>
-      <div className="actions"><label className="maintenance-upload"><Upload size={14} />{t("lyricsEdit.import")}<input type="file" accept=".lrc,text/plain" disabled={busy} onChange={event => { void upload(event.target.files?.[0]); event.target.value = ""; }} /></label><Button size="sm" variant="ghost" disabled={busy} onClick={() => { if (!dirty || window.confirm(t("app.unsavedConfirm"))) { setText(initial); setDelay(0); setAnchor(0); } }}><RotateCcw size={14} />{t("lyricsEdit.reset")}</Button></div>
+      <div className="actions"><label className="maintenance-upload"><Upload size={14} />{t("lyricsEdit.import")}<input type="file" accept=".lrc,text/plain" disabled={busy} onChange={event => { void upload(event.target.files?.[0]); event.target.value = ""; }} /></label><Button size="sm" variant="ghost" disabled={busy} onClick={() => { void (async () => { if (!dirty || await confirm({ message: "app.unsavedConfirm", tone: "danger", confirm: "settings.discard" })) { setText(initial); setDelay(0); setAnchor(0); } })(); }}><RotateCcw size={14} />{t("lyricsEdit.reset")}</Button></div>
       <div className="field"><span className="field-label">{t("lyricsEdit.delay")}</span><div className="actions"><Button size="sm" variant="outline" disabled={busy || delay <= -3600000} onClick={() => setDelay(value => Math.max(-3600000, value - 100))}>−100 ms</Button><input aria-label={t("lyricsEdit.delay")} type="number" min={-3600000} max={3600000} step={1} disabled={busy} value={delay} onChange={event => setDelay(Math.max(-3600000, Math.min(3600000, Math.round(Number(event.target.value)))))} /><Button size="sm" variant="outline" disabled={busy || delay >= 3600000} onClick={() => setDelay(value => Math.min(3600000, value + 100))}>+100 ms</Button></div></div>
       {canAudition && <label className="field"><span className="field-label">{t("lyricsEdit.anchor")}</span><select disabled={busy || !cues.length} value={Math.min(anchor, Math.max(0, cues.length - 1))} onChange={event => setAnchor(Number(event.target.value))}>{cues.map((cue, index) => <option key={cue.time} value={index}>{audioTime(cue.time)} · {cue.text.slice(0, 80)}</option>)}</select></label>}
       <div className="actions">{canAudition && <Button size="sm" variant="outline" disabled={busy || !cues[anchor]} onClick={() => setDelay(Math.max(-3600000, Math.min(3600000, Math.round((position - cues[anchor].time) * 1000))))}>{t("lyricsEdit.align", { time: audioTime(position) })}</Button>}<Button size="sm" disabled={busy || !cues.length || text === initial && delay === 0} onClick={() => void save()}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}{t("lyricsEdit.save")}</Button></div>

@@ -133,7 +133,7 @@ test("aligned records fit six tracks, and the icon rail keeps navigation and pre
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library?view=tracks");
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /^All songs/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: /^All songs/ })).toHaveAttribute("aria-checked", "true");
   const rows = page.locator(".track-table tbody > tr");
   await expect(rows).toHaveCount(30);
   const sixth = await rows.nth(5).boundingBox();

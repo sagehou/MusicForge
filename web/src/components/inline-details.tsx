@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { Button } from "./ui/button";
 
 export function InlineDetails({ id, title, subtitle, children, close, returnFocusID, closeLabel, busy = false, actions, className = "" }: {
-  id: string; title: string; subtitle?: string; children: ReactNode; close: () => void; returnFocusID: string; closeLabel?: string;
+  id: string; title: string; subtitle?: string; children: ReactNode; close: () => void | Promise<void>; returnFocusID: string; closeLabel?: string;
   busy?: boolean; actions?: ReactNode; className?: string;
 }) {
   const { t } = useI18n();
@@ -15,13 +15,13 @@ export function InlineDetails({ id, title, subtitle, children, close, returnFocu
   latest.current = { close, busy };
   function collapse() {
     if (latest.current.busy) return;
-    latest.current.close();
-    requestAnimationFrame(() => {
+    // Closing may ask for confirmation first; only restore focus once it actually closed.
+    void Promise.resolve(latest.current.close()).then(() => requestAnimationFrame(() => {
       const trigger = document.getElementById(returnFocusID);
       const target = trigger?.getClientRects().length ? trigger : document.getElementById("library-title");
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "nearest" });
-    });
+    }));
   }
   useEffect(() => {
     const frame = requestAnimationFrame(() => {

@@ -2,7 +2,7 @@ import { routeLibrary } from "./library-fixture";
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { Source } from "../src/types";
-import { setPreference } from "./preferences";
+import { setPreference, dismissConfirm } from "./preferences";
 
 const tracks: Source[] = [1, 2].map(id => ({ id, path: `Artist/Album/0${id}.flac`, title: `Track ${id}`, artist: "Artist", album: "Album", track: id, disc: 1, duration: 180, present: true, output: `Artist/Album/0${id}.opus`, output_present: true, status: "ready", error: "", size: 10000, metadata: { title: `Track ${id}` } }));
 const idle = { state: "idle", total: 0, processed: 0, updated: 0, skipped: 0, failed: 0 };
@@ -173,8 +173,8 @@ test("online cover preview shows dimensions and requires a separate save", async
   await expect(editor).toContainText("64 × 32 px");
   await expect(editor.getByRole("img", { name: "Output cover preview", exact: true })).toBeVisible();
   expect(writes).toBe(0);
-  page.once("dialog", dialog => dialog.dismiss());
   await page.keyboard.press("Escape");
+  await dismissConfirm(page);
   await expect(editor).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

@@ -716,6 +716,8 @@
   "lyrics.preferredSource": "同分优先",
   "lyrics.selectToPreview": "选择一条候选，预览歌词后保存。",
   "app.close": "关闭面板",
+  "app.cancel": "取消",
+  "app.confirmAction": "确认",
   "overview.storage": "音乐存储",
   "overview.lyricCoverage": "同步歌词覆盖",
   "library.more": "音乐库工具",

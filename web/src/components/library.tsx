@@ -6,6 +6,8 @@ import { useI18n, type MessageKey } from "../i18n";
 import type { LyricsStatus, Source } from "../types";
 import type { LibraryGroup, LibraryPage } from "../library-data";
 import { Badge, Empty, Loading, ResourceWarning, useResource, type Notice } from "./resource";
+import { isComposing, radioGroupKeys } from "../lib/utils";
+import { useConfirm } from "./confirm";
 import { Button } from "./ui/button";
 import { BatchRepairButton, RepairControls, RepairDiagnostics } from "./repair";
 import { ArtworkEditor } from "./artwork-editor";
@@ -118,6 +120,7 @@ const Cover = memo(function Cover({ tracks, name, artist = false, transition = f
 
 export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChange: (dirty: boolean) => void }) {
   const { t, status: statusLabel, locale, number } = useI18n();
+  const confirm = useConfirm();
   const [scope, setScope] = useState<Scope>(readScope);
   const [organizing, setOrganizing] = useState(organizingLibrary);
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") || "");
@@ -250,8 +253,8 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     try { await api(path, "POST", body); notify(message); setSelected(new Set()); retry(); }
     catch (err) { notify(err as Error, true); } finally { setBusy(false); }
   }
-  function navigate(next: Scope, origin?: HTMLElement, confirmed = false, targetOrganizing = organizing) {
-    if (!confirmed && !confirmEditorClose(true)) return;
+  async function navigate(next: Scope, origin?: HTMLElement, confirmed = false, targetOrganizing = organizing) {
+    if (!confirmed && !await confirmEditorClose(true)) return;
     reviewRequest.current++; stepRequest.current++; setLyricsOrder([]);
     setDetailID(undefined); setLyricsID(undefined); setAuditionID(undefined); setCoverID(undefined); setTool(undefined);
     const params = new URLSearchParams({ view: next.view });
@@ -289,18 +292,18 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     history.replaceState(null, "", `${organizing ? "/organize" : "/library"}${search ? `?${search}` : ""}${location.hash}`);
     window.dispatchEvent(new Event("url-changed"));
   }, [filter, lyricsFilter, scriptFilter, sort, query]);
-  function confirmEditorClose(includeMaintenance = false) {
+  async function confirmEditorClose(includeMaintenance = false) {
     if (editorBusy) return false;
     const hasDirty = editorDirty || includeMaintenance && maintenanceDirty;
-    if (hasDirty && !window.confirm(t("app.unsavedConfirm"))) return false;
+    if (hasDirty && !await confirm({ message: "app.unsavedConfirm", tone: "danger", confirm: "settings.discard" })) return false;
     if (editorDirty) setEditorDirty(false);
     if (includeMaintenance && maintenanceDirty) {
       setMaintenanceLyricsDirty(false); setMaintenanceCoversDirty(false); setMaintenanceRevision(value => value + 1);
     }
     return true;
   }
-  function updateFilter(change: () => void) {
-    if (!clearDetails()) return;
+  async function updateFilter(change: () => void) {
+    if (!await clearDetails()) return;
     change(); setOffset(0);
   }
   function toggle(ids: number[], checked: boolean) {
@@ -327,13 +330,12 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
   const totals = data.counts;
   const albumDuration = data.scope.duration;
   const discs = data.scope.discs;
-  function deleteSelected(all: boolean) {
-    if (window.confirm(all ? t("library.deleteAllConfirm", { count: expired }) : t("library.deleteSelectedConfirm", { count: selectedArtifacts.length }))) {
-      void action("/library/delete", all ? { all: true } : { ids: selectedArtifacts.map(source => source.id), artifacts: true }, "notice.delete");
-    }
+  async function deleteSelected(all: boolean) {
+    const confirmed = await confirm({ message: all ? "library.deleteAllConfirm" : "library.deleteSelectedConfirm", params: { count: all ? expired : selectedArtifacts.length }, tone: "danger", confirm: all ? "library.deleteExpired" : "library.deleteSelected" });
+    if (confirmed) await action("/library/delete", all ? { all: true } : { ids: selectedArtifacts.map(source => source.id), artifacts: true }, "notice.delete");
   }
   async function forget(ids: number[], all = false) {
-    if (!window.confirm(t("library.forgetConfirm", { count: all ? removable : ids.length }))) return;
+    if (!await confirm({ message: "library.forgetConfirm", params: { count: all ? removable : ids.length }, tone: "danger", confirm: "library.forgetRecord" })) return;
     setBusy(true);
     try {
       const result = await api<{ removed: number; skipped: number }>("/library/forget", "POST", all ? { all: true } : { ids });
@@ -347,35 +349,35 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     if (query.trim()) params.set("q", query.trim()); else params.delete("q");
     return `/library?${params}`;
   }
-  function clearDetails(confirmed = false) {
-    if (!confirmed && !confirmEditorClose()) return false;
+  async function clearDetails(confirmed = false) {
+    if (!confirmed && !await confirmEditorClose()) return false;
     reviewRequest.current++; stepRequest.current++;
     if (standalone) { history.pushState(null, "", pickerHref()); window.dispatchEvent(new Event("url-changed")); window.dispatchEvent(new Event("route-changed")); return true; }
     setOffset(safeOffset); setDetailID(undefined); setLyricsID(undefined); setAuditionID(undefined); setCoverID(undefined); setTool(undefined);
     return true;
   }
-  function openDetails(id: number) {
-    if (!confirmEditorClose()) return;
+  async function openDetails(id: number) {
+    if (!await confirmEditorClose()) return;
     reviewRequest.current++; stepRequest.current++;
     setCoverID(undefined); setTool(undefined); setLyricsID(undefined); setAuditionID(undefined); setDetailID(current => current === id ? undefined : id);
   }
-  function openAudition(id: number, editLyrics = false) {
-    if (!confirmEditorClose()) return;
+  async function openAudition(id: number, editLyrics = false) {
+    if (!await confirmEditorClose()) return;
     reviewRequest.current++; stepRequest.current++;
     setCoverID(undefined); setTool(undefined); setDetailID(undefined); setLyricsID(undefined);
     setAuditionID(current => current === id && auditionEditing === editLyrics ? undefined : id);
     setAuditionEditing(editLyrics);
   }
-  function openTool(kind: LibraryTool, trigger: string, sources?: Source[]) {
-    if (!clearDetails()) return;
+  async function openTool(kind: LibraryTool, trigger: string, sources?: Source[]) {
+    if (!await clearDetails()) return;
     setTool({ kind, trigger, sources });
   }
-  function openArtwork(id: number, trigger: string) {
-    if (!clearDetails()) return;
+  async function openArtwork(id: number, trigger: string) {
+    if (!await clearDetails()) return;
     setCoverID(id); setCoverTrigger(trigger);
   }
-  function reviewTracks(ids: number[]) {
-    if (!clearDetails()) return;
+  async function reviewTracks(ids: number[]) {
+    if (!await clearDetails()) return;
     setSelected(new Set(ids));
     setOrganizing(false);
     navigate({ ...scope, view: "tracks" }, undefined, true, false);
@@ -385,22 +387,22 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     setQuery("");
     if (ids.length === 1) setDetailID(ids[0]);
   }
-  function changePage(next: number) { if (clearDetails()) setOffset(next); }
+  async function changePage(next: number) { if (await clearDetails()) setOffset(next); }
   function adjacent(id: number, direction: number, lyrics = false) {
     if (pending) return undefined;
     if (!lyrics) return direction < 0 ? data?.previous : data?.next;
     const index = lyricsOrder.indexOf(id);
     return index < 0 ? undefined : lyricsOrder[index + direction];
   }
-  function openLyrics(id: number) {
-    if (!confirmEditorClose()) return;
+  async function openLyrics(id: number) {
+    if (!await confirmEditorClose()) return;
     setCoverID(undefined); setTool(undefined); setDetailID(undefined); setAuditionID(undefined);
     stepRequest.current++; reviewRequest.current++;
     setLyricsOrder([]); if (lyricsID !== id) void loadLyricsOrder();
     setLyricsID(current => current === id ? undefined : id);
   }
   async function step(id: number | undefined, lyrics = false) {
-    if (!id || !confirmEditorClose()) return;
+    if (!id || !await confirmEditorClose()) return;
     const version = ++stepRequest.current;
     try {
       let next: Source | undefined;
@@ -439,7 +441,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
       if (next) void step(next, true);
       return;
     }
-    clearDetails();
+    void clearDetails();
     if (next && rows.some(row => row.id === next && row.output_present && row.output)) {
       setLyricsID(next);
       return;
@@ -491,18 +493,18 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
     {!organizing && coverID && coverTrigger === "album-artwork-trigger" && known.has(coverID) && <ArtworkEditor key={coverID} source={known.get(coverID)!} saved={retry} close={clearDetails} returnFocusID={coverTrigger} onBusyChange={setEditorBusy} onDirtyChange={setEditorDirty} />}
     <section className={`library-surface ${isAlbum && !organizing ? "album-library" : ""}`} aria-busy={pending}>
       {!organizing && <div className="library-toolbar-box">
-      <div className="library-navigation">{!scope.artist && <div className="segmented" role="group" aria-label={t("library.browse")}>
-        <button aria-pressed={scope.view === "albums"} onClick={() => navigate({ view: "albums" })}>{t("library.albums")}<span className="count">{number(totals.albums)}</span></button>
-        <button aria-pressed={scope.view === "tracks"} onClick={() => navigate({ view: "tracks" })}>{t("library.allTracks")}<span className="count">{number(data.counts.tracks)}</span></button>
-        <button aria-pressed={scope.view === "artists"} onClick={() => navigate({ view: "artists" })}>{t("library.artists")}<span className="count">{number(totals.artists)}</span></button>
+      <div className="library-navigation">{!scope.artist && <div className="segmented" role="radiogroup" aria-label={t("library.browse")} onKeyDown={radioGroupKeys}>
+        <button role="radio" aria-checked={scope.view === "albums"} tabIndex={scope.view === "albums" ? 0 : -1} onClick={() => navigate({ view: "albums" })}>{t("library.albums")}<span className="count">{number(totals.albums)}</span></button>
+        <button role="radio" aria-checked={scope.view === "tracks"} tabIndex={scope.view === "tracks" ? 0 : -1} onClick={() => navigate({ view: "tracks" })}>{t("library.allTracks")}<span className="count">{number(data.counts.tracks)}</span></button>
+        <button role="radio" aria-checked={scope.view === "artists"} tabIndex={scope.view === "artists" ? 0 : -1} onClick={() => navigate({ view: "artists" })}>{t("library.artists")}<span className="count">{number(totals.artists)}</span></button>
       </div>}
 
       </div>
       <div className="table-toolbar library-toolbar">
         <div className="library-display-actions">
 
-        <SavedLibraryViews disabled={editorBusy || busy} search={new URLSearchParams({ view: scope.view, ...(scope.artist !== undefined ? { artist: scope.artist } : {}), ...(scope.album !== undefined ? { album: scope.album } : {}), q: query, status: filter, lyrics: lyricsFilter, lyrics_script: scriptFilter, sort }).toString()} apply={search => {
-          if (editorBusy || busy || !confirmEditorClose(true)) return;
+        <SavedLibraryViews disabled={editorBusy || busy} search={new URLSearchParams({ view: scope.view, ...(scope.artist !== undefined ? { artist: scope.artist } : {}), ...(scope.album !== undefined ? { album: scope.album } : {}), q: query, status: filter, lyrics: lyricsFilter, lyrics_script: scriptFilter, sort }).toString()} apply={async search => {
+          if (editorBusy || busy || !await confirmEditorClose(true)) return;
           setSelected(new Set()); setCoverID(undefined);
           const params = new URLSearchParams(search);
           history.pushState(null, "", `${organizing ? "/organize" : "/library"}?${params}`);
@@ -512,12 +514,12 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
         <details className="library-options" data-filtered={filter !== "all" || lyricsFilter !== "all" || scriptFilter !== "all"} open={optionsOpen} onToggle={event => setOptionsOpen(event.currentTarget.open)} onChange={event => { if (event.target instanceof HTMLSelectElement) event.currentTarget.querySelector("summary")?.focus(); }} onKeyDown={event => { if (event.key === "Escape" && event.currentTarget.open) { event.preventDefault(); event.stopPropagation(); setOptionsOpen(false); event.currentTarget.querySelector("summary")?.focus(); } }}>
           <summary aria-label={t("library.options")} title={[t("library.options"), filter !== "all" ? statusLabel(filter) : "", lyricsFilter !== "all" ? t(`lyrics.state.${lyricsFilter}`) : "", scriptFilter !== "all" ? t(`lyrics.script.${scriptFilter}`) : ""].filter(Boolean).join(" · ")} onClick={event => { event.preventDefault(); setOptionsOpen(open => !open); }}><SlidersHorizontal size={17} /></summary>
           <div className="library-options-body">
-        {!showingTracks && layout === "grid" && <div className="density-control"><span>{t("library.coverSize")}</span><div className="segmented" role="group" aria-label={t("library.coverSize")}>
-          {(["compact", "standard", "large"] as const).map(value => <button key={value} aria-pressed={density === value} onClick={() => { setDensity(value); savePreference("density", value); }}>{t(value === "compact" ? "library.coverCompact" : value === "standard" ? "library.coverStandard" : "library.coverLarge")}</button>)}
+        {!showingTracks && layout === "grid" && <div className="density-control"><span>{t("library.coverSize")}</span><div className="segmented" role="radiogroup" aria-label={t("library.coverSize")} onKeyDown={radioGroupKeys}>
+          {(["compact", "standard", "large"] as const).map(value => <button key={value} role="radio" aria-checked={density === value} tabIndex={density === value ? 0 : -1} onClick={() => { setDensity(value); savePreference("density", value); }}>{t(value === "compact" ? "library.coverCompact" : value === "standard" ? "library.coverStandard" : "library.coverLarge")}</button>)}
         </div></div>}
-        {!showingTracks && <div className="segmented layout-control" role="group" aria-label={t("library.layout")}>
-          <button aria-label={t("library.grid")} title={t("library.grid")} aria-pressed={layout === "grid"} onClick={event => { setLayout("grid"); savePreference("layout", "grid"); setOptionsOpen(false); event.currentTarget.closest("details")?.querySelector("summary")?.focus(); }}><Grid2X2 size={17} /></button>
-          <button aria-label={t("library.list")} title={t("library.list")} aria-pressed={layout === "list"} onClick={event => { setLayout("list"); savePreference("layout", "list"); setOptionsOpen(false); event.currentTarget.closest("details")?.querySelector("summary")?.focus(); }}><List size={17} /></button>
+        {!showingTracks && <div className="segmented layout-control" role="radiogroup" aria-label={t("library.layout")} onKeyDown={radioGroupKeys}>
+          <button role="radio" aria-checked={layout === "grid"} tabIndex={layout === "grid" ? 0 : -1} aria-label={t("library.grid")} title={t("library.grid")} onClick={event => { setLayout("grid"); savePreference("layout", "grid"); setOptionsOpen(false); event.currentTarget.closest("details")?.querySelector("summary")?.focus(); }}><Grid2X2 size={17} /></button>
+          <button role="radio" aria-checked={layout === "list"} tabIndex={layout === "list" ? 0 : -1} aria-label={t("library.list")} title={t("library.list")} onClick={event => { setLayout("list"); savePreference("layout", "list"); setOptionsOpen(false); event.currentTarget.closest("details")?.querySelector("summary")?.focus(); }}><List size={17} /></button>
         </div>}
             <select disabled={editorBusy} aria-label={t("library.filter")} value={filter} onChange={event => { updateFilter(() => setFilter(event.target.value)); setOptionsOpen(false); }}><option value="all">{t("library.allStatuses")}</option>{priority.slice().reverse().map(state => <option value={state} key={state}>{statusLabel(state)}</option>)}</select>
             <select disabled={editorBusy} aria-label={t("lyrics.filter")} value={lyricsFilter} onChange={event => { updateFilter(() => setLyricsFilter(event.target.value as LyricsMatchState | "all")); setOptionsOpen(false); }}><option value="all">{t("lyrics.allStates")}</option>{lyricsMatchStates.map(state => <option value={state} key={state}>{t(`lyrics.state.${state}`)}</option>)}</select>
@@ -528,7 +530,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
         </details>
         </div>
       </div>
-        <div className="search"><Search size={17} aria-hidden="true" /><input type="search" disabled={editorBusy} aria-label={t("library.search")} placeholder={t("library.searchPlaceholder")} value={query} onChange={event => updateFilter(() => setQuery(event.target.value))} />{query && <button disabled={editorBusy} aria-label={t("library.clearSearch")} title={t("library.clearSearch")} onClick={() => updateFilter(() => setQuery(""))}><X size={16} /></button>}</div>
+        <div className="search"><Search size={17} aria-hidden="true" /><input type="search" disabled={editorBusy} aria-label={t("library.search")} placeholder={t("library.searchPlaceholder")} value={query} onChange={event => { if (isComposing(event)) return; updateFilter(() => setQuery(event.target.value)); }} onCompositionEnd={event => updateFilter(() => setQuery(event.currentTarget.value))} />{query && <button disabled={editorBusy} aria-label={t("library.clearSearch")} title={t("library.clearSearch")} onClick={() => updateFilter(() => setQuery(""))}><X size={16} /></button>}</div>
       {(filter !== "all" || lyricsFilter !== "all" || scriptFilter !== "all") && <div className="active-filters" role="group" aria-label={t("library.activeFilters")}>
         {filter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: statusLabel(filter) })} onClick={() => updateFilter(() => setFilter("all"))}><span>{t("library.filter")} · {statusLabel(filter)}</span><X size={12} /></button>}
         {lyricsFilter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: t(`lyrics.state.${lyricsFilter}`) })} onClick={() => updateFilter(() => setLyricsFilter("all"))}><span>{t("lyrics.filter")} · {t(`lyrics.state.${lyricsFilter}`)}</span><X size={12} /></button>}
@@ -608,7 +610,7 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
           <Button variant="ghost" size="icon" aria-label={t("library.previous")} title={t("library.previous")} disabled={editorBusy || pending || safeOffset === 0} onClick={() => changePage(Math.max(0, safeOffset - 50))}><ChevronLeft size={16} /></Button>
           <Button variant="ghost" size="icon" aria-label={t("library.next")} title={t("library.next")} disabled={editorBusy || pending || safeOffset + 50 >= count} onClick={() => changePage(safeOffset + 50)}><ChevronRight size={16} /></Button>
         </div>
-      </> : <Empty title={data.counts.tracks ? t("library.noMatch") : t("library.empty")}>{data.counts.tracks ? <Button id="library-empty-action" variant="outline" onClick={() => updateFilter(() => { setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); })}>{t("library.clearFilters")}</Button> : <Button asChild variant="outline"><a href="/settings?section=library">{t("overview.openSettings")}</a></Button>}</Empty>}
+      </> : <Empty title={data.counts.tracks ? t("library.noMatch") : t("library.empty")} hint={data.counts.tracks ? t("library.noMatchHint") : t("library.emptyHint")}>{data.counts.tracks ? <Button id="library-empty-action" variant="outline" onClick={() => updateFilter(() => { setFilter("all"); setLyricsFilter("all"); setScriptFilter("all"); setQuery(""); })}>{t("library.clearFilters")}</Button> : <Button asChild variant="outline"><a href="/settings?section=library">{t("overview.openSettings")}</a></Button>}</Empty>}
       </>}
     </section>
   </>;

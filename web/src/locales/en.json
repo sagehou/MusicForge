@@ -761,6 +761,8 @@
   "lyrics.preferredSource": "First on ties",
   "lyrics.selectToPreview": "Choose a candidate to preview the lyrics before saving.",
   "app.close": "Close panel",
+  "app.cancel": "Cancel",
+  "app.confirmAction": "Confirm",
   "overview.storage": "Music storage",
   "overview.lyricCoverage": "Synchronized lyrics",
   "library.more": "Library tools",

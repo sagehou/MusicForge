@@ -6,6 +6,8 @@ import { ArtworkEditor } from "./artwork-editor";
 import { InlineDetails } from "./inline-details";
 import { LyricsEditor } from "./lyrics-editor";
 import { LyricsPicker, lyricsMatchState } from "./lyrics";
+import { isComposing, radioGroupKeys } from "../lib/utils";
+import { useConfirm } from "./confirm";
 import { Button } from "./ui/button";
 import type { Notice } from "./resource";
 import { InfoHint } from "./info-hint";
@@ -15,6 +17,7 @@ export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChang
   onBusyChange: (busy: boolean) => void; onDirtyChange: (dirty: boolean) => void; busy: boolean; openEditor: (confirmed?: boolean) => boolean;
 }) {
   const { t, number } = useI18n();
+  const confirm = useConfirm();
   const [query, setQuery] = useState("");
   const [all, setAll] = useState(false);
   const [page, setPage] = useState(0);
@@ -50,15 +53,15 @@ export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChang
   const matching = available.filter(source => `${source.title} ${source.artist} ${source.album} ${source.path}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()) && (all || missing(source) || editor?.source.id === source.id));
   const offset = Math.min(page * 20, Math.max(0, Math.floor((matching.length - 1) / 20) * 20));
   const shown = matching.slice(offset, offset + 20);
-  function open(source: Source, action: "search" | "edit" | "cover", trigger: string) {
+  async function open(source: Source, action: "search" | "edit" | "cover", trigger: string) {
     if (busy) return;
-    if (dirty && !window.confirm(t("app.unsavedConfirm"))) return;
+    if (dirty && !await confirm({ message: "app.unsavedConfirm", tone: "danger", confirm: "settings.discard" })) return;
     if (!openEditor()) return;
     setDirty(false); setEditor({ source, action, trigger });
   }
-  function close(confirmed = false) {
+  async function close(confirmed = false) {
     if (busy) return;
-    if (!confirmed && dirty && !window.confirm(t("app.unsavedConfirm"))) return;
+    if (!confirmed && dirty && !await confirm({ message: "app.unsavedConfirm", tone: "danger", confirm: "settings.discard" })) return;
     setDirty(false);
     const trigger = editor?.trigger;
     setEditor(undefined);
@@ -82,8 +85,8 @@ export function ContentMaintenance({ kind, sources, notify, refresh, onBusyChang
   return <section className="content-maintenance" aria-labelledby={headingID}>
     <div className="section-heading"><h3 id={headingID} tabIndex={-1}>{t(kind === "lyrics" ? "workbench.lyricsList" : "workbench.coversList")}</h3><InfoHint>{t(kind === "lyrics" ? "workbench.lyricsHint" : "workbench.coversHint")}</InfoHint></div>
     <div className="content-maintenance-filters">
-      <label className="field"><span>{t(kind === "lyrics" ? "workbench.findTrack" : "workbench.findAlbum")}</span><input type="search" value={query} disabled={busy || !!editor} onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
-      <div className="segmented" role="group" aria-label={t("workbench.listScope")}><button type="button" aria-pressed={!all} disabled={busy || !!editor} onClick={() => { setAll(false); setPage(0); }}>{t("workbench.pending")} <span>{number(available.filter(missing).length)}</span></button><button type="button" aria-pressed={all} disabled={busy || !!editor} onClick={() => { setAll(true); setPage(0); }}>{t("workbench.showAll")} <span>{number(available.length)}</span></button></div>
+      <label className="field"><span>{t(kind === "lyrics" ? "workbench.findTrack" : "workbench.findAlbum")}</span><input type="search" value={query} disabled={busy || !!editor} onChange={event => { if (isComposing(event)) return; setQuery(event.target.value); setPage(0); }} onCompositionEnd={event => setQuery(event.currentTarget.value)} /></label>
+      <div className="segmented" role="radiogroup" aria-label={t("workbench.listScope")} onKeyDown={radioGroupKeys}><button type="button" role="radio" aria-checked={!all} tabIndex={!all ? 0 : -1} disabled={busy || !!editor} onClick={() => { setAll(false); setPage(0); }}>{t("workbench.pending")} <span>{number(available.filter(missing).length)}</span></button><button type="button" role="radio" aria-checked={all} tabIndex={all ? 0 : -1} disabled={busy || !!editor} onClick={() => { setAll(true); setPage(0); }}>{t("workbench.showAll")} <span>{number(available.length)}</span></button></div>
     </div>
     {!matching.length ? <div className="content-maintenance-empty"><p>{t(!available.length ? kind === "lyrics" ? "workbench.noLyricsTracks" : "workbench.noAlbums" : query ? "library.noMatch" : "workbench.nothingPending")}</p>{available.length ? <Button variant="outline" size="sm" onClick={() => { setQuery(""); setAll(true); }}>{t("workbench.showAll")}</Button> : <Button asChild variant="outline" size="sm"><a href="/library">{t("app.browse")}</a></Button>}</div> : <ul className="content-maintenance-list" role="list">{shown.map(source => {
       const searchID = `maintenance-search-${source.id}`, editID = `maintenance-edit-${source.id}`, coverID = `maintenance-cover-${source.id}`;

@@ -2,7 +2,7 @@ import { routeLibrary } from "./library-fixture";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { activeLyric, lyricsTimeline } from "../src/lyrics-timeline";
 import type { Source } from "../src/types";
-import { openWorkbench, setPreference } from "./preferences";
+import { openWorkbench, setPreference, acceptConfirm, dismissConfirm } from "./preferences";
 
 const sources: Source[] = [
   { id: 91, title: "Nightfall", artist: "River Ensemble", album: "Night Studies", path: "River/Night/01.flac", track: 1, disc: 1, duration: 180, present: true, output: "River/Night/01.opus", output_present: true, status: "ready", error: "", size: 26214400, source_bitrate: 894000, output_size: 5242880, source_audio: { codec: "flac", sample_rate: 96000, bit_depth: 24, channels: 2 }, lyrics: { state: "ready", output: "River/Night/01.opus", signature: "audio", checked: 1 }, metadata: {} },
@@ -256,23 +256,23 @@ test("unsaved lyric drafts require confirmation before closing or leaving", asyn
   const editor = page.locator(".lyrics-editor");
   const text = editor.getByLabel("LRC text", { exact: true });
   await text.fill("[00:01.00]Unsaved");
-  page.once("dialog", dialog => dialog.dismiss());
   await text.press("Escape");
+  await dismissConfirm(page);
   await expect(editor).toBeVisible();
   await expect(text).toHaveValue("[00:01.00]Unsaved");
-  page.once("dialog", dialog => dialog.dismiss());
   await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await dismissConfirm(page);
   await expect(page).toHaveURL(/\/library/);
   await expect(text).toHaveValue("[00:01.00]Unsaved");
-  page.once("dialog", dialog => dialog.accept());
   await text.press("Escape");
+  await acceptConfirm(page);
   await expect(page.locator(".artifact-audition")).toHaveCount(0);
   await expect(edit).toBeFocused();
   await edit.click();
   await expect(editor.getByLabel("LRC text", { exact: true })).toHaveValue("[00:01.00]Original");
   await text.fill("[00:01.00]Leave with navigation");
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page).toHaveURL(/\/$/);
 });
 

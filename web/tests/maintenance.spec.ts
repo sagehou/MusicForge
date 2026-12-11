@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 import type { MaintenanceOptions, Source } from "../src/types";
 import { libraryQuality, numberingIssues } from "../src/library-quality";
 import { shiftLyrics } from "../src/lyrics-timeline";
-import { openWorkbench, setPreference } from "./preferences";
+import { openWorkbench, setPreference, acceptConfirm, dismissConfirm } from "./preferences";
 
 const options: MaintenanceOptions = { version: 1, schedule_enabled: false, start: "22:00", end: "07:00", timezone: "UTC", day_concurrency: 0, prioritize_new: false, notify_url: "https://notify.example.com/topic", notify_mode: "ntfy", notify_completion: false };
 const settings = { enabled: true, source: "/music/source", output: "/music/output", encoding: { codec: "opus", mode: "vbr", bitrate: 192, quality: 2 }, concurrency: 2, scan_minutes: 60, lidarr_prefix: "/music", nav_url: "", nav_user: "", nav_library: 1, oidc_issuer: "", oidc_client_id: "" };
@@ -275,8 +275,8 @@ test("schedule and notifications share save, discard and secret controls", async
   await page.getByLabel("Prioritize tracks without an output", { exact: true }).check();
   await page.getByRole("tab", { name: "Integrations", exact: true }).click();
   await expect(page.getByRole("button", { name: "Send test notification", exact: true })).toBeDisabled();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await acceptConfirm(page);
   await page.getByRole("tab", { name: "Encoding", exact: true }).click();
   await expect(page.getByLabel("Enable a build window", { exact: true })).not.toBeChecked();
   await page.getByLabel("Enable a build window", { exact: true }).check();
@@ -366,7 +366,7 @@ test("workbench finds lyric candidates and saves pasted LRC for the scoped playa
   releaseSave();
   await expect(editor).toHaveCount(0);
   await expect(list).toContainText("Nothing needs attention in this scope.");
-  await list.getByRole("button", { name: "All", exact: true }).click();
+  await list.getByRole("radio", { name: "All", exact: true }).click();
   await expect(list.locator(".content-maintenance-list > li")).toHaveCount(2);
   await expect(list).toContainText("Available");
   await expect(list.getByRole("button", { name: "Edit lyrics", exact: true })).toHaveCount(2);
@@ -393,12 +393,11 @@ test("workbench imports LRC directly and preserves drafts across categories and 
   await openWorkbench(page, "lyrics");
   await expect(editor.getByLabel("LRC text", { exact: true })).toHaveValue("[00:02.00]Imported");
   await expect(editor.getByLabel("Timing adjustment (ms)", { exact: true })).toHaveValue("100");
-  const leaving = page.waitForEvent("dialog");
-  const browse = page.getByRole("link", { name: "Select tracks in Library", exact: true }).click();
-  const confirmation = await leaving;
-  await confirmation.dismiss();
-  await browse;
-  expect(confirmation.type()).toBe("confirm");
+  await page.getByRole("link", { name: "Select tracks in Library", exact: true }).click();
+  const confirmDialog = page.locator(".confirm-dialog");
+  await expect(confirmDialog).toBeVisible();
+  await confirmDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(confirmDialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/organize\?view=tracks$/);
   await expect(editor.getByLabel("LRC text", { exact: true })).toHaveValue("[00:02.00]Imported");
   await editor.getByRole("button", { name: "Save output lyrics", exact: true }).click();
@@ -454,8 +453,8 @@ test("output cover correction previews a crop and sends an owned replacement exp
   await editor.getByLabel("Center crop to square", { exact: true }).check();
   await expect.poll(() => preview.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(32);
   expect(writes).toBe(0);
-  page.once("dialog", dialog => dialog.dismiss());
   await editor.getByLabel("Center crop to square", { exact: true }).press("Escape");
+  await dismissConfirm(page);
   await expect(editor).toBeVisible();
   await openWorkbench(page, "lyrics");
   await openWorkbench(page, "covers");

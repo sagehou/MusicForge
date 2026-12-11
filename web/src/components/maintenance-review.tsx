@@ -6,6 +6,7 @@ import { api } from "../api";
 import { useI18n } from "../i18n";
 import { libraryQuality, numberingIssues, qualityKinds, sourceDiscKey, type QualityKind } from "../library-quality";
 import type { Source } from "../types";
+import { isComposing } from "../lib/utils";
 import { Button } from "./ui/button";
 import { ResourceWarning, useResource, type Notice } from "./resource";
 import { ToolStatus, useTool } from "./library-tools";
@@ -60,7 +61,7 @@ export function QualityReview({ sources, select, notify, onBusyChange }: { sourc
       const active = quality[issue].filter(source => decision(source.id, issue)?.state !== "ignored");
       return <Button key={issue} variant="outline" size="sm" disabled={busy} aria-pressed={kind === issue} onClick={() => { setKind(issue); setPage(0); setSelectedIDs(new Set()); }}><span>{t(`quality.${issue}`)}</span><strong>{number(active.length)}</strong></Button>;
     })}</div>
-    <div className="maintenance-query"><label className="field"><span>{t("workbench.findTrack")}</span><input type="search" value={query} disabled={busy} onChange={event => { setQuery(event.target.value); setPage(0); setSelectedIDs(new Set()); }} /></label><label className="check-field"><input type="checkbox" disabled={busy} checked={showIgnored} onChange={event => { setShowIgnored(event.target.checked); setPage(0); }} />{t("review.showIgnored", { count: ignored })}</label></div>
+    <div className="maintenance-query"><label className="field"><span>{t("workbench.findTrack")}</span><input type="search" value={query} disabled={busy} onChange={event => { if (isComposing(event)) return; setQuery(event.target.value); setPage(0); setSelectedIDs(new Set()); }} onCompositionEnd={event => setQuery(event.currentTarget.value)} /></label><label className="check-field"><input type="checkbox" disabled={busy} checked={showIgnored} onChange={event => { setShowIgnored(event.target.checked); setPage(0); }} />{t("review.showIgnored", { count: ignored })}</label></div>
     {visible.length ? <>
       <div className="actions quality-selection"><Button size="sm" variant="outline" disabled={busy} onClick={() => setSelectedIDs(new Set(shown.map(source => source.id)))}>{t("review.select")}</Button><span>{t("review.selection", { count: chosen.length })}</span></div>
       <ul className="review-issues source-check-list" role="list">{shown.map(source => {
@@ -118,7 +119,7 @@ export function OperationLog({ notify, onBusyChange }: { notify: Notice; onBusyC
     <div className="section-heading"><h3>{t("operations.title")}</h3><div className="actions"><InfoHint label={`${t("operations.title")} · ${t("app.moreInfo")}`}>{t("operations.hint")}</InfoHint><Button asChild size="sm" variant="ghost"><a href="/jobs">{t("operations.jobs")}</a></Button>{!!operations.data?.length && <Button size="sm" variant="outline" disabled={busy} onClick={operations.retry}>{t("operations.refresh")}</Button>}</div></div>
     <ResourceWarning error={operations.error || undo.error} retry={() => { operations.retry(); undo.retry(); }} />
     <div className="maintenance-query operation-filters">
-      <label className="field"><span><Search size={14} aria-hidden="true" />{t("operations.search")}</span><input type="search" value={query} disabled={busy} onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
+      <label className="field"><span><Search size={14} aria-hidden="true" />{t("operations.search")}</span><input type="search" value={query} disabled={busy} onChange={event => { if (isComposing(event)) return; setQuery(event.target.value); setPage(0); }} onCompositionEnd={event => setQuery(event.currentTarget.value)} /></label>
       <label className="field"><span>{t("operations.type")}</span><select value={kind} disabled={busy} onChange={event => { setKind(event.target.value); setPage(0); }}><option value="all">{t("workbench.showAll")}</option>{(["tags", "lyrics", "artwork"] as const).map(item => <option key={item} value={item}>{t(`operations.${item}`)}</option>)}</select></label>
       <label className="field"><span>{t("operations.result")}</span><select value={state} disabled={busy} onChange={event => { setState(event.target.value); setPage(0); }}><option value="all">{t("workbench.showAll")}</option>{(["applied", "failed", "undone", "interrupted", "prepared"] as const).map(item => <option key={item} value={item}>{t(`operations.state.${item}`)}</option>)}</select></label>
     </div>

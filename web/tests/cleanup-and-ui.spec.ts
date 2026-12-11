@@ -52,9 +52,6 @@ test("missing records have confirmed individual, selected and all cleanup with p
     present: index === 2, output: index === 1 ? "River Ensemble/Archive/2.opus" : "", output_present: index === 1, status: index === 2 ? "missing" : "expired", error: "", size: 100, metadata: {},
   }));
   const requests: Record<string, unknown>[] = [];
-  const dialogs: string[] = [];
-  let accept = false;
-  page.on("dialog", dialog => { dialogs.push(dialog.message()); void (accept ? dialog.accept() : dialog.dismiss()); });
   await routeLibrary(page, route => route.fulfill({ json: sources }));
   await page.route("**/api/library/forget", route => {
     const body = route.request().postDataJSON(); requests.push(body);
@@ -70,10 +67,14 @@ test("missing records have confirmed individual, selected and all cleanup with p
   await selectLibraryPage(page);
   await openSelectionActions(page);
   await page.getByRole("button", { name: "Remove 3 selected records", exact: true }).click();
+  // Cancelling the confirmation must leave the request unmade.
+  const dialog = page.locator(".confirm-dialog");
+  await expect(dialog).toContainText("Files and job history are kept");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   expect(requests).toHaveLength(0);
-  expect(dialogs[0]).toContain("Files and job history are kept");
-  accept = true;
   await page.getByRole("button", { name: "Remove 3 selected records", exact: true }).click();
+  await page.locator(".confirm-dialog").getByRole("button", { name: "Remove record", exact: true }).click();
   await expect.poll(() => requests.length).toBe(1);
   expect(requests[0]).toEqual({ ids: [1, 4, 5] });
   await expect(page.locator(".toast")).toContainText("Library records removed: 2; protected records skipped: 1");
@@ -366,7 +367,10 @@ for (const width of [1440, 390]) {
     }
     await page.screenshot({ path: `test-results/forge-jobs-${width}-light.png`, fullPage: true, animations: "disabled" });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await page.locator('.task[data-state="running"] .task-meter > span').evaluate(node => getComputedStyle(node, "::after").animationName)).toBe("none");
+    // Reduced motion drops entrance movement but keeps the progress fill that explains state.
+    const meter = page.locator('.task[data-state="running"] .task-meter > span');
+    expect(await meter.evaluate(node => getComputedStyle(node).transitionProperty)).toContain("width");
+    expect(await meter.evaluate(node => parseFloat(getComputedStyle(node).transitionDuration))).toBeGreaterThan(0);
     if (width <= 600) {
       const refreshes = Array.from({ length: 4 }, (_, index): Job => ({ ...jobs[index ? 1 : 4], id: 9029 - index, kind: "refresh", progress: index ? 1 : 0,
         counts: { total: 0, done: 0, pending: 0, running: 0, failed: 0, cancelled: 0 },

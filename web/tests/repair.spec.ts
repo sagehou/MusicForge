@@ -1,5 +1,5 @@
 import { routeLibrary } from "./library-fixture";
-import { selectLibraryPage, openLibraryOptions, openSelectionActions, setPreference } from "./preferences";
+import { selectLibraryPage, openLibraryOptions, openSelectionActions, setPreference, acceptConfirm, dismissConfirm } from "./preferences";
 import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -42,17 +42,16 @@ test("best-effort repair requires consent and imports normal audio with a persis
   await page.goto("/library?view=albums&artist=Artist&album=Artist%2FAlbum");
   const button = page.getByRole("button", { name: "Best-effort repair", exact: true });
   await expect(button).toBeVisible();
-  page.once("dialog", async dialog => {
-    expect(dialog.message()).toContain("missing sections");
-    expect(dialog.message()).toContain("added to your output library");
-    expect(dialog.message()).toContain("appear in Navidrome");
-    expect(dialog.message()).toContain("existing outputs will not be replaced");
-    await dialog.dismiss();
-  });
   await button.click();
+  const confirmDialog = page.locator(".confirm-dialog");
+  await expect(confirmDialog).toContainText("missing sections");
+  await expect(confirmDialog).toContainText("added to your output library");
+  await expect(confirmDialog).toContainText("appear in Navidrome");
+  await expect(confirmDialog).toContainText("existing outputs will not be replaced");
+  await confirmDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(starts).toBe(0);
-  page.once("dialog", dialog => dialog.accept());
   await button.click();
+  await page.locator(".confirm-dialog").getByRole("button", { name: "Best-effort repair", exact: true }).click();
   await expect(page.getByText("Repairing and importing", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cancel best-effort repair", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Cancel best-effort repair", exact: true }).click();
@@ -60,8 +59,8 @@ test("best-effort repair requires consent and imports normal audio with a persis
   expect(removes).toBe(1);
 
   failStart = true;
-  page.once("dialog", dialog => dialog.accept());
   await button.click();
+  await acceptConfirm(page);
   await expect(page.getByRole("alert")).toContainText("already running");
   failStart = false;
   repair = { state: "failed", pcm_verified: false, diagnostics: "No complete PCM samples" };
@@ -169,10 +168,11 @@ test("repair queues share the Jobs list, filters and safe controls in both langu
   await expect(page.locator('.task-group[data-kind="repair"]')).toHaveJSProperty("open", true);
   task.activity = { ...activity, phase: "convert", percent: 60 }; task.progress = .55;
   await expect(row.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "55");
-  page.once("dialog", dialog => dialog.dismiss());
-  await row.getByRole("button", { name: "Stop", exact: true }).click(); expect(stops).toBe(0);
-  page.once("dialog", dialog => dialog.accept());
   await row.getByRole("button", { name: "Stop", exact: true }).click();
+  await dismissConfirm(page);
+  expect(stops).toBe(0);
+  await row.getByRole("button", { name: "Stop", exact: true }).click();
+  await acceptConfirm(page);
   await expect(row.getByRole("button", { name: "Stopping repair" })).toBeDisabled(); expect(stops).toBe(1);
   task.state = "stopped"; task.stopping = false; task.log = "Repair stopped; check Library for any output committed before cancellation";
   await expect(row.locator(".task-main .badge")).toHaveText("Stopped");
@@ -199,8 +199,8 @@ test("repair queues share the Jobs list, filters and safe controls in both langu
   await expect(row).toContainText("已导入输出库 · 可能损坏");
   await page.screenshot({ path: "test-results/unified-repair-tasks-320-zh.png", fullPage: true, animations: "disabled" });
   await row.getByRole("button", { name: "收起", exact: true }).click();
-  page.once("dialog", dialog => dialog.accept());
   await row.getByRole("button", { name: "删除记录", exact: true }).click();
+  await acceptConfirm(page);
   await expect(row).toHaveCount(0); expect(deletions).toBe(1);
 });
 
@@ -222,10 +222,14 @@ test("filtered failed tracks can be selected across pages and repaired with one 
   await page.getByRole("button", { name: "Select all 65 matching tracks", exact: true }).click();
   await openSelectionActions(page);
   const repair = page.getByRole("button", { name: "Best-effort repair selected (60)", exact: true });
-  page.once("dialog", async dialog => { expect(dialog.message()).toContain("60 selected tracks"); expect(dialog.message()).toContain("existing outputs will not be replaced"); await dialog.dismiss(); });
-  await repair.click(); expect(starts).toBe(0);
-  page.once("dialog", dialog => dialog.accept());
   await repair.click();
+  const confirmDialog = page.locator(".confirm-dialog");
+  await expect(confirmDialog).toContainText("60 selected tracks");
+  await expect(confirmDialog).toContainText("existing outputs will not be replaced");
+  await confirmDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(starts).toBe(0);
+  await repair.click();
+  await page.locator(".confirm-dialog").getByRole("button", { name: "Best-effort repair", exact: true }).click();
   await expect(page.locator(".toast")).toContainText("Queued 60 tracks for best-effort repair; skipped 5");
   await expect(repair).toHaveCount(0); expect(starts).toBe(1);
   await setPreference(page, "language", "zh-CN");
@@ -254,8 +258,8 @@ test("failed queue results offer batch repair for eligible selected tracks", asy
   await page.getByRole("button", { name: "Details", exact: true }).click();
   await page.getByRole("checkbox", { name: "Show failures only", exact: true }).check();
   await page.getByRole("checkbox", { name: "Select repairable tracks on this page", exact: true }).check();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Best-effort repair selected (2)", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page.locator(".toast")).toContainText("Queued 2 tracks");
   expect(requests).toBe(1);
 });

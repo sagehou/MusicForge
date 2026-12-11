@@ -6,6 +6,7 @@ import type { LibraryPage } from "../library-data";
 import type { LyricsProvider } from "../types";
 import { Button } from "./ui/button";
 import { InfoHint } from "./info-hint";
+import { isComposing } from "../lib/utils";
 import { Loading, ResourceWarning, useResource, type Notice } from "./resource";
 
 type ProviderStatus = {
@@ -41,7 +42,7 @@ function ProviderChecks({ notify }: { notify: Notice }) {
   }
   return <div className="comparison-body">
     <p>{t("lyrics.diagnostics.checkHint")}</p>
-    <label className="field"><span className="field-label">{t("lyrics.diagnostics.search")}</span><input type="search" value={query} maxLength={250} disabled={!!busy} onChange={event => { setQuery(event.target.value); setSourceID(0); }} /></label>
+    <label className="field"><span className="field-label">{t("lyrics.diagnostics.search")}</span><input type="search" value={query} maxLength={250} disabled={!!busy} onChange={event => { if (isComposing(event)) return; setQuery(event.target.value); setSourceID(0); }} onCompositionEnd={event => setQuery(event.currentTarget.value)} /></label>
     <ResourceWarning error={tracks.error} retry={tracks.retry} />
     <label className="field"><span className="field-label">{t("lyrics.diagnostics.track")}</span><select aria-label={t("lyrics.diagnostics.track")} value={sourceID} disabled={!!busy || !tracks.data} onChange={event => setSourceID(Number(event.target.value))}>
       <option value={0}>{t("lyrics.diagnostics.chooseTrack")}</option>

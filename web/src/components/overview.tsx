@@ -143,7 +143,7 @@ export function Overview({ notify }: { notify: Notice }) {
               {job && activity && <strong className="active-track-percent">{number(Math.round(activity.phase === "convert" ? activity.percent : taskPercent(job)))}%</strong>}
             </a>;
           })}</div>
-        </div> : <Empty title={t("overview.noBuilds")}><Button asChild variant="outline"><a href="/library">{t("overview.viewLibrary")}</a></Button></Empty>}
+        </div> : <Empty title={t("overview.noBuilds")} hint={t("overview.noJobsHint")}><Button asChild variant="outline"><a href="/library">{t("overview.viewLibrary")}</a></Button></Empty>}
       </section>
     </div>
     <div className="overview-workspace">
@@ -160,7 +160,7 @@ export function Overview({ notify }: { notify: Notice }) {
           </div>
           <Badge status={job.state} />
           <ArrowRight className="recent-arrow" size={14} />
-        </a>)}</div> : <Empty title={t("overview.noJobs")}><Button asChild variant="outline"><a href="/library">{t("overview.viewLibrary")}</a></Button></Empty>}
+        </a>)}</div> : <Empty title={t("overview.noJobs")} hint={t("overview.noJobsHint")}><Button asChild variant="outline"><a href="/library">{t("overview.viewLibrary")}</a></Button></Empty>}
       </section>
       <aside className="overview-side">
         <section className="panel lyrics-summary">

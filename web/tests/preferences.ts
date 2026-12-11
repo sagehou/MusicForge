@@ -51,3 +51,18 @@ export async function openWorkbench(page: Page, view: "lyrics" | "covers" | "iss
 export async function openLyricsMaintenance(page: Page) {
   await openWorkbench(page, "lyrics");
 }
+
+// Confirmations render as an in-page dialog, so tests settle them by role and label.
+export async function acceptConfirm(page: Page) {
+  const dialog = page.locator(".confirm-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.locator(".confirm-actions .ui-button").last().click();
+  await expect(dialog).toHaveCount(0);
+}
+
+export async function dismissConfirm(page: Page) {
+  const dialog = page.locator(".confirm-dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: /Cancel|取消/ }).click();
+  await expect(dialog).toHaveCount(0);
+}

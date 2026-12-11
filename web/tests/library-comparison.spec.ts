@@ -1,5 +1,5 @@
 import { routeLibrary } from "./library-fixture";
-import { setPreference } from "./preferences";
+import { setPreference, acceptConfirm } from "./preferences";
 import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -61,8 +61,8 @@ test("file comparison explains count differences and queues only selected direct
   await page.getByRole("tab", { name: "Encoding", exact: true }).click();
   await page.getByRole("tab", { name: "Integrations", exact: true }).click();
   await expect(page.getByLabel("Lidarr API key", { exact: true })).toHaveValue("test-only-key");
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await acceptConfirm(page);
   await expect(page.getByLabel("Lidarr URL", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Lidarr API key", { exact: true })).toHaveValue("");
   await page.getByLabel("Lidarr URL", { exact: true }).fill("http://lidarr:8686");

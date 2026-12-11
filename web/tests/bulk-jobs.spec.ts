@@ -156,7 +156,6 @@ test("jobs support page and filtered selection, mixed states and accurate bulk r
     requests.push(route.request().postDataJSON());
     return route.fulfill({ status: 202, json: { changed } });
   });
-  page.on("dialog", dialog => dialog.accept());
   await page.goto("/jobs");
   const pageSelection = page.getByRole("checkbox", { name: "Select this page", exact: true });
   await pageSelection.check();
@@ -184,6 +183,7 @@ test("jobs support page and filtered selection, mixed states and accurate bulk r
   await expect(page.locator(".selection-bar")).toContainText("All 205 matching tasks selected");
   changed = 1;
   await page.locator(".selection-bar").getByRole("button", { name: "Stop", exact: true }).click();
+  await page.locator(".confirm-dialog").getByRole("button", { name: "Stop", exact: true }).click();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1]).toEqual({ action: "stop", all: true, state: "all", include_repairs: true });
   await expect(page.locator(".toast")).toContainText("Stopped 1 task; completed audio kept");

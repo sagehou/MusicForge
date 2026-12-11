@@ -78,7 +78,7 @@ export function SavedLibraryViews({ search, apply, disabled }: { search: string;
       {error && <p role="alert">{t("views.storageError")}</p>}
       {views.length >= limit && <p>{t("views.limit", { count: limit })}</p>}
       <div className="saved-view-list">{views.map(view => <div className="actions" key={view.name}>
-        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => apply(view.search)}>{view.name}</Button>
+        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => { void apply(view.search); }}>{view.name}</Button>
         <Button type="button" size="icon" variant="ghost" disabled={disabled} aria-label={t("views.delete", { name: view.name })} onClick={() => write(readViews().filter(item => item.name !== view.name))}><Trash2 size={14} /></Button>
       </div>)}</div>
     </div>

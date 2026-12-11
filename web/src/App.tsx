@@ -8,6 +8,7 @@ import { useI18n, type MessageKey, type Params } from "./i18n";
 import { Badge, Empty, Loading, ResourceWarning, useResource, type Notice } from "./components/resource";
 import { AppearanceControls } from "./components/theme-selector";
 import { PageHeading } from "./components/page-heading";
+import { ConfirmProvider, useConfirm } from "./components/confirm";
 import { InfoHint } from "./components/info-hint";
 import { Library } from "./components/library";
 import { LyricsSettings } from "./components/lyrics";
@@ -21,7 +22,12 @@ import { taskPercent } from "./lib/utils";
 function Field({ label, hint, children, action }: { label: string; hint?: string; children: ReactNode; action?: ReactNode }) { return <div className="field"><div className={action ? "input-action" : undefined}><label className="field-label"><span>{label}</span>{children}</label>{action}</div>{hint && <InfoHint>{hint}</InfoHint>}</div>; }
 
 export function App() {
+  return <ConfirmProvider><Shell /></ConfirmProvider>;
+}
+
+function Shell() {
   const { t, errorMessage, locale } = useI18n();
+  const confirm = useConfirm();
   const [me, setMe] = useState<Me>();
   const lastMe = useRef<Me | undefined>(undefined);
   const [locked, setLocked] = useState<Me>();
@@ -37,9 +43,9 @@ export function App() {
   translation.current = t;
   const [pageDirty, setPageDirty] = useState(false);
   const onDirtyChange = useCallback((value: boolean) => { dirty.current = value; setPageDirty(value); }, []);
-  const confirmLeave = useCallback(() => {
+  const confirmLeave = useCallback(async () => {
     if (!dirty.current) return true;
-    if (!window.confirm(translation.current("app.unsavedConfirm"))) return false;
+    if (!await confirm({ message: "app.unsavedConfirm", tone: "danger", confirm: "settings.discard" })) return false;
     onDirtyChange(false);
     return true;
   }, [onDirtyChange]);
@@ -81,7 +87,7 @@ export function App() {
     return authRequest.current;
   };
   async function logout() {
-    if (!confirmLeave()) return;
+    if (!await confirmLeave()) return;
     try {
       await api("/auth/logout", "POST", {});
       lastMe.current = undefined; setLocked(undefined);
@@ -92,12 +98,21 @@ export function App() {
     void loadMe();
     const pop = (event: PopStateEvent) => {
       const preservesDrafts = currentPage.current === "/settings" && location.pathname === "/settings";
-      if (!preservesDrafts && !confirmLeave()) {
+      const target = location.pathname + location.search + location.hash;
+      if (!preservesDrafts && dirty.current) {
+        // The entry is already in history, so restore the URL first and only move on after consent.
         event.stopImmediatePropagation();
         history.pushState(null, "", currentURL.current);
+        void confirmLeave().then(leave => {
+          if (!leave) return;
+          history.pushState(null, "", target);
+          currentURL.current = target;
+          setPage(location.pathname);
+          window.dispatchEvent(new Event("route-changed"));
+        });
         return;
       }
-      currentURL.current = location.pathname + location.search + location.hash;
+      currentURL.current = target;
       setPage(location.pathname);
     };
     const expired = () => { void loadMe(); };
@@ -140,12 +155,12 @@ export function App() {
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, []);
-  function navigate(path: string) {
+  async function navigate(path: string) {
     const preservesDrafts = page === "/settings" && new URL(path, location.origin).pathname === "/settings";
-    if (!preservesDrafts && !confirmLeave()) return;
+    if (!preservesDrafts && !await confirmLeave()) return;
     history.pushState(null, "", path); currentURL.current = location.pathname + location.search + location.hash; setPage(location.pathname); window.dispatchEvent(new Event("route-changed")); window.scrollTo(0, 0);
   }
-  function followLink(event: MouseEvent<HTMLDivElement>) {
+  async function followLink(event: MouseEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
     if (!link || link.target || link.hasAttribute("download") || link.getAttribute("aria-disabled") === "true") return;
@@ -154,8 +169,8 @@ export function App() {
     // Library and Organize share one mounted workspace; only the URL changes.
     const libraryPair = ["/library", "/organize"].includes(url.pathname) && ["/library", "/organize"].includes(page);
     event.preventDefault();
-    if (!libraryPair) { navigate(url.pathname + url.search + url.hash); return; }
-    if (!confirmLeave()) return;
+    if (!libraryPair) { void navigate(url.pathname + url.search + url.hash); return; }
+    if (!await confirmLeave()) return;
     // Re-clicking the current page resets to its root; a hash target keeps the current scope.
     const params = new URLSearchParams(url.search || (url.pathname === page && !url.hash ? "" : location.search));
     if (!url.search && url.pathname === "/library") params.delete("mode");
@@ -170,7 +185,7 @@ export function App() {
   const nav = [{ path: "/", label: t("app.overview"), icon: LayoutDashboard }, { path: "/library", label: t("app.library"), icon: Disc3 }, { path: "/organize", label: t("app.organize"), icon: Wrench }, { path: "/jobs", label: t("app.jobs"), icon: Activity }, { path: "/settings", label: t("app.settings"), icon: SettingsIcon }];
   const current = nav.find(item => item.path === page) || nav[0];
   const notification = toast && <div className={`toast ${toast.error ? "toast-error" : ""}`} role={toast.error ? "alert" : "status"}>{toast.error ? <Activity size={17} /> : <Check size={17} />}<span>{toast.message instanceof Error ? errorMessage(toast.message.message) : t(toast.message, toast.params)}</span><button type="button" aria-label={t("app.dismiss")} title={t("app.dismiss")} onClick={() => setToast(undefined)}><X size={17} /></button></div>;
-  return <><div className="app-shell" onClick={followLink} onKeyDown={event => {
+  return <><div className="app-shell" onClick={event => { void followLink(event); }} onKeyDown={event => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     const details = (event.target as Element).closest<HTMLDetailsElement>("details[open]");
     if (details) { event.preventDefault(); details.open = false; details.querySelector("summary")?.focus(); }
@@ -290,7 +305,8 @@ function Jobs({ notify }: { notify: Notice }) {
   function changeFilter(next: string) { setFilter(next); setOffset(0); clearSelection(); expandTask(undefined); }
   function paginate(next: number) { setOffset(next); expandTask(undefined); if (!allSelected) setSelected(new Set()); }
   async function control(action: Action, ids?: (number | string)[], matching = false) {
-    if (action === "stop" && !window.confirm(t("jobs.stopConfirm")) || action === "delete" && !window.confirm(t("jobs.deleteConfirm"))) return;
+    if (action === "stop" && !await confirm({ message: "jobs.stopConfirm", tone: "danger", confirm: "jobs.stop" })) return;
+    if (action === "delete" && !await confirm({ message: "jobs.deleteConfirm", tone: "danger", confirm: "jobs.delete" })) return;
     setBusy(true);
     try {
       const result = await api<{ changed: number }>("/jobs/control", "POST", { action, ...(ids ? { ids: ids.filter(id => typeof id === "number"), ...(ids.some(id => typeof id === "string") ? { repair_ids: ids.filter(id => typeof id === "string") } : {}) } : { all: true, ...(matching ? { state: filter, ...(["stop", "delete"].includes(action) ? { include_repairs: true } : {}) } : {}) }) });
@@ -332,7 +348,7 @@ function Jobs({ notify }: { notify: Notice }) {
             if (event.key === "Escape" && !event.defaultPrevented && !(event.target as Element).closest(".task-expanded details[open]")) { event.preventDefault(); expandTask(undefined); document.getElementById(`task-toggle-${key}`)?.focus(); }
           }}>{job.repair_id ? <RepairTaskDetails job={job} /> : <TaskDetails job={job} notify={notify} />}</section>}
         </div>;
-      })}</TaskGroup>)}</div> : <Empty title={t("jobs.empty")}><Button asChild variant="outline"><a href="/library">{t("overview.viewLibrary")}</a></Button></Empty>}
+      })}</TaskGroup>)}</div> : <Empty title={t("jobs.empty")} hint={t("jobs.emptyHint")}><Button asChild variant="outline"><a href="/library">{t("overview.viewLibrary")}</a></Button></Empty>}
       <div className="pagination"><span>{t("jobs.total", { count: data.total })}</span><Button variant="ghost" size="icon" aria-label={t("jobs.previous")} disabled={offset === 0} onClick={() => paginate(Math.max(0, offset - 100))}><ChevronLeft size={16} /></Button><Button variant="ghost" size="icon" aria-label={t("jobs.next")} disabled={offset + 100 >= data.total} onClick={() => paginate(offset + 100)}><ChevronRight size={16} /></Button></div>
     </div>}
   </>;
@@ -427,11 +443,11 @@ function SettingsPage({ me, notify, logout, notification, onDirtyChange }: { me:
       }
       void save(event);
     }} className="settings-form">
-    <section className="panel settings-panel" data-settings-section="library" hidden={section !== "library"}><div className="settings-title"><FolderOpen /><div><h2>{t("settings.paths")}</h2><InfoHint>{t("settings.pathsHint")}</InfoHint></div></div><div className="form-grid"><Field label={t("settings.source")} hint={t("settings.sourceHint")}><input value={s.source} onChange={e => update("source", e.target.value)} required /></Field><Field label={t("settings.output")} hint={t("settings.outputHint")}><input value={s.output} onChange={e => update("output", e.target.value)} required /></Field></div><div className="settings-switch"><label className="check-field switch-field"><input type="checkbox" role="switch" checked={s.enabled} onChange={e => update("enabled", e.target.checked)} /><span>{t("settings.enabled")}</span></label></div><div className="actions"><Button type="button" variant="outline" size="sm" disabled={busy || !saved || s.source !== saved.source || s.output !== saved.output} onClick={() => void acknowledgeMount()}><Check size={14} />{t("settings.approveMount")}</Button><InfoHint>{t("settings.approveMountHint")}</InfoHint></div><div className="form-grid"><Field label={t("settings.interval")}><input type="number" min={1} max={10080} value={s.scan_minutes} onChange={e => update("scan_minutes", Number(e.target.value))} /></Field></div></section>
+    <section className="panel settings-panel" data-settings-section="library" hidden={section !== "library"}><div className="settings-title"><FolderOpen /><div><h2>{t("settings.paths")}</h2><InfoHint>{t("settings.pathsHint")}</InfoHint></div></div><div className="form-grid"><Field label={t("settings.source")} hint={t("settings.sourceHint")}><input value={s.source} onChange={e => update("source", e.target.value)} required /></Field><Field label={t("settings.output")} hint={t("settings.outputHint")}><input value={s.output} onChange={e => update("output", e.target.value)} required /></Field></div><div className="settings-switch"><label className="check-field switch-field"><input type="checkbox" checked={s.enabled} onChange={e => update("enabled", e.target.checked)} /><span>{t("settings.enabled")}</span></label></div><div className="actions"><Button type="button" variant="outline" size="sm" disabled={busy || !saved || s.source !== saved.source || s.output !== saved.output} onClick={() => void acknowledgeMount()}><Check size={14} />{t("settings.approveMount")}</Button><InfoHint>{t("settings.approveMountHint")}</InfoHint></div><div className="form-grid"><Field label={t("settings.interval")}><input type="number" min={1} max={10080} value={s.scan_minutes} onChange={e => update("scan_minutes", Number(e.target.value))} /></Field></div></section>
     <section className="panel settings-panel" data-settings-section="encoding" hidden={section !== "encoding"}><div className="settings-title"><Waves /><div><h2>{t("settings.encoding")}</h2><InfoHint><p>{t("settings.encodingHint")}</p><p>{t("settings.encodingNote")}</p></InfoHint></div><Button type="button" variant="ghost" size="sm" onClick={() => setSettings(old => old && ({ ...old, encoding: { ...old.encoding, mode: "vbr", bitrate: 192, quality: 2 } }))} aria-label={t("settings.restore")} title={t("settings.restore")}><RefreshCw size={14} /><span className="sr-only">{t("settings.restore")}</span></Button></div><div className="form-grid"><Field label={t("settings.codec")}><select value={s.encoding.codec} onChange={e => encoding("codec", e.target.value as "mp3" | "opus")}><option value="opus">{t("settings.opus")}</option><option value="mp3">{t("settings.mp3")}</option></select></Field><Field label={t("settings.mode")} hint={t("settings.modeHint")}><select value={s.encoding.mode} onChange={e => encoding("mode", e.target.value as "vbr" | "cbr")}><option value="vbr">{t("settings.vbr")}</option><option value="cbr">{t("settings.cbr")}</option></select></Field>{s.encoding.codec === "mp3" && s.encoding.mode === "vbr" ? <Field label={t("settings.quality")} hint={t("settings.qualityHint")}><select value={s.encoding.quality} onChange={e => encoding("quality", Number(e.target.value))}>{Array.from({ length: 10 }, (_, quality) => <option key={quality} value={quality}>V{quality}{quality === 2 ? t("settings.recommended") : ""}</option>)}</select></Field> : <Field label={s.encoding.mode === "vbr" ? t("settings.targetBitrate") : t("settings.fixedBitrate")} hint={t("settings.bitrateHint")}>{s.encoding.codec === "mp3" ? <select value={s.encoding.bitrate} onChange={e => encoding("bitrate", Number(e.target.value))}>{[32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320].map(rate => <option value={rate} key={rate}>{rate} kbps</option>)}</select> : <input type="number" min={32} max={512} value={s.encoding.bitrate} onChange={e => encoding("bitrate", Number(e.target.value))} />}</Field>}<Field label={t("settings.concurrency")} hint={t("settings.concurrencyHint")}><input type="number" min={1} max={16} value={s.concurrency} onChange={e => update("concurrency", Number(e.target.value))} /></Field></div>{maintenance && <MaintenanceSchedule value={maintenance} change={setMaintenance} />}</section>
     <section className="panel settings-panel" data-settings-section="integrations" hidden={section !== "integrations"}><div className="settings-title"><RefreshCw /><div><h2>{t("settings.integrations")}</h2></div></div><div className="settings-subheading"><h3>Lidarr</h3><InfoHint>{t("compare.connectionHint")}</InfoHint></div><div className="form-grid"><Field label={t("compare.url")}><input type="url" value={lidarrURL || ""} onChange={event => setLidarrURL(event.target.value)} placeholder="http://lidarr:8686" /></Field><Field label={t("compare.key")} hint={savedLidarr?.key_configured ? t("settings.keepSecret") : undefined}><input type="password" value={lidarrKey} onChange={event => setLidarrKey(event.target.value)} autoComplete="new-password" required={normalizedLidarrURL !== "" && (normalizedLidarrURL !== savedLidarr?.url || !savedLidarr?.key_configured) && lidarrKey.trim() === ""} /></Field></div><div className="form-grid"><Field label={t("settings.lidarrPrefix")} hint={t("settings.lidarrPrefixHint")}><input value={s.lidarr_prefix} onChange={e => update("lidarr_prefix", e.target.value)} placeholder="/music/flac" /></Field><Field label={t("settings.webhookSecret")} hint={configured?.webhook ? t("settings.secretConfigured") : t("settings.webhookHint")} action={<Button type="button" size="sm" variant="outline" onClick={() => { const bytes = crypto.getRandomValues(new Uint8Array(24)); const secret = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); setWebhook(secret); void navigator.clipboard?.writeText(secret).then(() => notify("notice.secretCopied")).catch(() => notify("notice.copyFailed", true)); }}>{t("settings.generate")}</Button>}><input type="password" value={webhook} onChange={e => setWebhook(e.target.value)} autoComplete="new-password" /></Field></div><label className="check-field"><input type="checkbox" checked={clearWebhook} onChange={e => setClearWebhook(e.target.checked)} />{t("settings.disableWebhook")}</label><div className="endpoint"><code>POST /api/webhook/lidarr</code><span>{t("settings.webhookCredentials")}</span></div><div className="settings-subheading"><h3>Navidrome</h3><InfoHint><p>{t("settings.navHint")}</p><p>{t("settings.clearNavPasswordHint")}</p></InfoHint></div><div className="form-grid"><Field label={t("settings.navUrl")}><input type="url" value={s.nav_url} onChange={e => { update("nav_url", e.target.value); if (e.target.value) setClearNavPassword(false); }} placeholder="http://navidrome:4533" /></Field><Field label={t("settings.navLibrary")}><input type="number" min={1} value={s.nav_library} onChange={e => update("nav_library", Number(e.target.value))} /></Field><Field label={t("settings.navUser")}><input value={s.nav_user} onChange={e => update("nav_user", e.target.value)} autoComplete="off" /></Field><Field label={t("settings.navPassword")} hint={configured?.nav_password ? t("settings.keepSecret") : undefined}><input type="password" disabled={clearNavPassword} value={s.nav_password || ""} onChange={e => update("nav_password", e.target.value)} autoComplete="new-password" /></Field></div><label className="check-field"><input type="checkbox" checked={clearNavPassword} disabled={!configured?.nav_password || s.nav_url !== ""} onChange={e => setClearNavPassword(e.target.checked)} />{t("settings.clearNavPassword")}</label><Button type="button" variant="outline" size="sm" disabled={busy || refreshing || !saved?.enabled || !saved.nav_url} onClick={() => void refresh()}><RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />{t("settings.refresh")}</Button>{maintenance && <NotificationSettings value={maintenance} change={setMaintenance} tokenConfigured={Boolean(configured?.notification_token) && maintenance.notify_url.trim() === savedMaintenance?.notify_url} clearToken={clearNotifyToken} setClearToken={setClearNotifyToken} dirty={maintenanceDirty} notify={notify} />}</section>
     <section className="panel settings-panel" data-settings-section="security" hidden={section !== "security"}><div className="settings-title"><ShieldCheck /><div><h2>{t("settings.oidc")}</h2><InfoHint><p>{t("settings.oidcHint")}</p><p>{t("settings.clearOIDCSecretHint")}</p><p>{t("settings.bindHint")}</p></InfoHint></div></div><div className="form-grid"><Field label={t("settings.issuer")}><input type="url" value={s.oidc_issuer} onChange={e => { update("oidc_issuer", e.target.value); if (e.target.value) setClearOIDCSecret(false); }} placeholder="https://auth.example.com/application/o/musicforge/" /></Field><Field label={t("settings.clientId")}><input value={s.oidc_client_id} onChange={e => update("oidc_client_id", e.target.value)} /></Field><Field label={t("settings.clientSecret")} hint={configured?.oidc_secret ? t("settings.keepSecret") : undefined}><input type="password" disabled={clearOIDCSecret} value={s.oidc_secret || ""} onChange={e => update("oidc_secret", e.target.value)} autoComplete="new-password" /></Field><Field label={t("settings.callback")}><input readOnly value={data.public_url ? `${data.public_url}/api/auth/oidc/callback` : t("settings.publicUrlFirst")} /></Field><Field label={t("settings.allowedOrigins")} hint={t("settings.originsHint")}><textarea readOnly rows={3} value={data.allowed_origins.join("\n")} /></Field></div><label className="check-field"><input type="checkbox" checked={clearOIDCSecret} disabled={me.method !== "local" || !configured?.oidc_secret || s.oidc_issuer !== ""} onChange={e => setClearOIDCSecret(e.target.checked)} />{t("settings.clearOIDCSecret")}</label>{s.bound_subject && <div className="info-note"><Check size={16} />{t("settings.bound", { identity: s.bound_username || s.bound_email || s.bound_subject })}</div>}<div className="actions"><Button type="button" variant="outline" disabled={me.method !== "local" || !primaryOrigin} onClick={() => void bind()}>{t("settings.bind")}</Button><label className="check-field"><input type="checkbox" checked={unbind} disabled={me.method !== "local"} onChange={e => setUnbind(e.target.checked)} />{t("settings.unbind")}</label></div>{data.public_url && !primaryOrigin && <div className="info-note"><span>{t("settings.primaryBindHint")} <a href={`${data.public_url}/settings`}>{t("settings.openPrimary")}</a></span></div>}</section>
-    <div className="settings-save" data-dirty={dirty}>{notification}<span>{dirty ? t("settings.unsaved") : t("settings.savedIn")}</span><Button type="button" variant="ghost" disabled={busy || !dirty} onClick={() => { if (dirty && !window.confirm(t("app.unsavedConfirm"))) return; setSettings(saved); setMaintenance(savedMaintenance); setClearNotifyToken(false); setLidarrURL(savedLidarr?.url || ""); setLidarrKey(""); setWebhook(""); setClearWebhook(false); setUnbind(false); setClearNavPassword(false); setClearOIDCSecret(false); }}>{t("settings.discard")}</Button><Button disabled={busy || !dirty}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}{t("settings.save")}</Button></div>
+    <div className="settings-save" data-dirty={dirty}>{notification}<span>{dirty ? t("settings.unsaved") : t("settings.savedIn")}</span><Button type="button" variant="ghost" disabled={busy || !dirty} onClick={() => { void (async () => { if (dirty && !await confirm({ message: "app.unsavedConfirm", tone: "danger", confirm: "settings.discard" })) return; setSettings(saved); setMaintenance(savedMaintenance); setClearNotifyToken(false); setLidarrURL(savedLidarr?.url || ""); setLidarrKey(""); setWebhook(""); setClearWebhook(false); setUnbind(false); setClearNavPassword(false); setClearOIDCSecret(false); })(); }}>{t("settings.discard")}</Button><Button disabled={busy || !dirty}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}{t("settings.save")}</Button></div>
   </form></div></div></>;
 }
 

@@ -6,6 +6,7 @@ import type { LyricsProvider, LyricsStatus, Source } from "../types";
 import type { LyricsInventory } from "../library-data";
 import { Loading, ResourceWarning, useResource, type Notice } from "./resource";
 import { Button } from "./ui/button";
+import { useConfirm } from "./confirm";
 import { InfoHint } from "./info-hint";
 import { InlineDetails } from "./inline-details";
 import { LyricsProviderDiagnostics } from "./lyrics-provider-diagnostics";
@@ -110,6 +111,7 @@ function LyricsControls({ notify, getIDs, disabled, label, traditionalHref }: { 
 
 export function LyricsSettings({ notify, notification, onDirtyChange }: { notify: Notice; notification: ReactNode; onDirtyChange?: (dirty: boolean) => void }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const resource = useResource<LyricsResponse>("/lyrics");
   const [draft, setDraft] = useState<LyricsResponse["options"] & { providers: OnlineProvider[] }>();
   const [busy, setBusy] = useState(false);
@@ -130,12 +132,12 @@ export function LyricsSettings({ notify, notification, onDirtyChange }: { notify
       void api<LyricsResponse["options"]>("/lyrics/options", "PUT", options).then(result => { resource.update(data => ({ ...data, options: result })); setDraft(undefined); notify("notice.saved"); }).catch(err => notify(err as Error, true)).finally(() => setBusy(false));
     }}>
       <section className="panel settings-panel"><div className="settings-title"><FileMusic /><div><h2>{t("lyrics.settings")}</h2><InfoHint><p>{t("lyrics.hint")}</p><p>{t("lyrics.thresholdHint")}</p><p>{t("lyrics.privacy")}</p><p>{t("lyrics.stopHint")}</p></InfoHint></div></div>
-        <label className="check-field switch-field"><input type="checkbox" role="switch" checked={options.auto_search} disabled={busy} onChange={event => setDraft({ ...options, auto_search: event.target.checked })} /><span>{t("lyrics.automatic")}</span></label>
+        <label className="check-field switch-field"><input type="checkbox" checked={options.auto_search} disabled={busy} onChange={event => setDraft({ ...options, auto_search: event.target.checked })} /><span>{t("lyrics.automatic")}</span></label>
         <div className="lyrics-threshold"><label className="field field-label"><span>{t("lyrics.threshold")}</span><input type="number" min={0} max={100} step={1} required value={options.min_score} disabled={busy} onChange={event => setDraft({ ...options, min_score: event.target.valueAsNumber })} /></label><div className="actions" role="group" aria-label={t("lyrics.presets")}>{([100, 96, 90] as const).map(score => <Button key={score} type="button" variant="outline" size="sm" aria-pressed={options.min_score === score} disabled={busy} onClick={() => setDraft({ ...options, min_score: score })}>{t(`lyrics.preset.${score}`)}</Button>)}</div></div>
         <LyricsProviderOptions providers={options.providers} disabled={busy} change={providers => setDraft({ ...options, providers })} />
       </section>
 
-      <div className="settings-save" data-dirty={dirty}>{notification}<span>{t(dirty ? "settings.unsaved" : "settings.savedIn")}</span><Button type="button" variant="ghost" disabled={busy || !dirty} onClick={() => { if (!dirty || window.confirm(t("app.unsavedConfirm"))) setDraft(undefined); }}>{t("settings.discard")}</Button><Button type="submit" form="lyrics-options-form" disabled={busy || !dirty}><Check size={16} />{t("settings.save")}</Button></div>
+      <div className="settings-save" data-dirty={dirty}>{notification}<span>{t(dirty ? "settings.unsaved" : "settings.savedIn")}</span><Button type="button" variant="ghost" disabled={busy || !dirty} onClick={() => { void (async () => { if (!dirty || await confirm({ message: "app.unsavedConfirm", tone: "danger", confirm: "settings.discard" })) setDraft(undefined); })(); }}>{t("settings.discard")}</Button><Button type="submit" form="lyrics-options-form" disabled={busy || !dirty}><Check size={16} />{t("settings.save")}</Button></div>
     </form>
     <div className="actions"><Button asChild variant="outline" size="sm"><a href="/organize#lyrics-maintenance"><FileMusic size={15} />{t("lyrics.manage")}</a></Button></div>
     <LyricsProviderDiagnostics notify={notify} />

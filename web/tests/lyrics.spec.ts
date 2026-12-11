@@ -1,5 +1,5 @@
 import { routeLibrary } from "./library-fixture";
-import { selectLibraryPage, openLibraryOptions, openLyricsMaintenance, openSelectionActions, setPreference } from "./preferences";
+import { selectLibraryPage, openLibraryOptions, openLyricsMaintenance, openSelectionActions, setPreference, acceptConfirm } from "./preferences";
 import { test, expect } from "@playwright/test";
 import type { Source } from "../src/types";
 
@@ -79,7 +79,7 @@ test("lyrics settings save thresholds, retain drafts and offer output-only inspe
   await sources.getByRole("button", { name: "Move AMLL TTML DB up", exact: true }).click();
   await sources.getByRole("button", { name: "Move Unison up", exact: true }).click();
   await page.getByRole("button", { name: "90 · Relaxed", exact: true }).click();
-  await page.getByRole("switch", { name: "Automatically fill lyrics for new and existing artifacts", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Automatically fill lyrics for new and existing artifacts", exact: true }).check();
   await page.getByRole("tab", { name: "Encoding", exact: true }).click();
   await page.getByRole("tab", { name: "Lyrics", exact: true }).click();
   await expect(score).toHaveValue("90");
@@ -95,8 +95,8 @@ test("lyrics settings save thresholds, retain drafts and offer output-only inspe
   await expect(sources.locator("li[data-enabled=true]").last()).toContainText("QQ Music");
   await sources.getByRole("checkbox", { name: "AMLL TTML DB", exact: true }).uncheck();
   await sources.getByRole("button", { name: "Move PetitLyrics down", exact: true }).click();
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Discard changes", exact: true }).click();
+  await acceptConfirm(page);
   await expect(score).toHaveValue("90");
   await expect(sources.getByRole("checkbox", { name: "QQ Music", exact: true })).not.toBeChecked();
   await expect(sources.getByRole("checkbox", { name: "AMLL TTML DB", exact: true })).toBeChecked();

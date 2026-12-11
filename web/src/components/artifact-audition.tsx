@@ -6,6 +6,7 @@ import { activeLyric, audioTime, lyricsTimeline } from "../lyrics-timeline";
 import type { Source } from "../types";
 import { InlineDetails } from "./inline-details";
 import { Button } from "./ui/button";
+import { useConfirm } from "./confirm";
 import { LyricsEditor } from "./lyrics-editor";
 
 type Audition = { audio_url: string; format: string; size: number; lyrics: string; lyrics_state: "ready" | "missing" | "unavailable" };
@@ -50,6 +51,7 @@ export function CandidateAudition({ source }: { source: Source }) {
 
 export function ArtifactAudition({ source, close, editLyrics = false, onBusyChange, onDirtyChange }: { source: Source; close: () => void; editLyrics?: boolean; onBusyChange: (busy: boolean) => void; onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useI18n();
+  const confirm = useConfirm();
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   useEffect(() => { onBusyChange(busy); return () => onBusyChange(false); }, [busy, onBusyChange]);
@@ -147,8 +149,8 @@ function AudioPreview({ data, source, reload, editLyrics, busy, onBusyChange, on
     setPosition(seconds);
     setFollow(true);
   }
-  function toggleEditor() {
-    if (editing && lyricsDirty && !window.confirm(t("app.unsavedConfirm"))) return;
+  async function toggleEditor() {
+    if (editing && lyricsDirty && !await confirm({ message: "app.unsavedConfirm", tone: "danger", confirm: "settings.discard" })) return;
     if (editing) setLyricsDirty(false);
     setPreviewLyrics(savedLyrics); setEditing(value => !value);
   }
@@ -167,7 +169,7 @@ function AudioPreview({ data, source, reload, editLyrics, busy, onBusyChange, on
     </div>
     <div className="audition-transcript">
       {editing && <LyricsEditor onBusyChange={onBusyChange} onDirtyChange={setLyricsDirty} id={source.id} position={position} canAudition={duration > 0 && !failed} audition={time => { seekTo(time); if (audio.current?.paused) void toggle(); }} preview={setPreviewLyrics} saved={text => { setSavedLyrics(text); setLyricsDirty(false); setEditing(false);  }} close={toggleEditor} />}
-      <div className="audition-lyrics-heading"><span>{t("audition.outputLyrics")}{cues.length > 0 && <small>{t("audition.seekHint")}</small>}</span><div className="actions">{cues.length > 0 && <Button size="sm" variant="ghost" aria-pressed={follow} onClick={() => setFollow(value => !value)}>{t("audition.follow")}</Button>}<Button size="sm" variant="outline" aria-expanded={editing} disabled={busy} onClick={toggleEditor}><Pencil size={14} />{t("lyricsEdit.title")}</Button></div></div>
+      <div className="audition-lyrics-heading"><span>{t("audition.outputLyrics")}{cues.length > 0 && <small>{t("audition.seekHint")}</small>}</span><div className="actions">{cues.length > 0 && <Button size="sm" variant="ghost" aria-pressed={follow} onClick={() => setFollow(value => !value)}>{t("audition.follow")}</Button>}<Button size="sm" variant="outline" aria-expanded={editing} disabled={busy} onClick={() => void toggleEditor()}><Pencil size={14} />{t("lyricsEdit.title")}</Button></div></div>
       <div className="audition-lyrics" ref={lyrics} role="region" aria-label={t("audition.outputLyrics")} tabIndex={0}>
         {cues.length ? cues.map((cue, index) => <button type="button" key={cue.time} className="audition-line" aria-current={current === index ? "true" : undefined} disabled={!duration || failed || cue.time > duration} aria-label={t("audition.seekLyric", { time: audioTime(cue.time), text: cue.text || "♪" })} onClick={() => seekTo(cue.time)}><time>{audioTime(cue.time)}</time><span dir="auto">{cue.text || "♪"}</span></button>) : <p className="audition-empty">{t(data.lyrics_state === "unavailable" ? "audition.lyricsUnavailable" : "audition.noLyrics")}</p>}
       </div>

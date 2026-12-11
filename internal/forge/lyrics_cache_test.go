@@ -341,10 +341,13 @@ func TestLyricsScriptSeparatesLanguagesSharingLatinAndHan(t *testing.T) {
 	cases := []struct{ text, want string }{
 		{"[00:01.00]Here comes the sun", "english"},
 		{"[00:01.00]Je t'aime encore", "french"},
+		{"[00:01.00]Les feuilles mortes", "french"},
+		{"[00:01.00]We are the champions", "english"},
+		{"[00:01.00]La la la", "english"},
 		{"[00:01.00]君の知らない物語", "japanese"},
 		{"[00:01.00]사랑은 언제나", "korean"},
 		{"[00:01.00]愛這風雲", "traditional"},
-		{"[00:01.00]爱着", "unknown"},
+		{"[00:01.00]你好", "unknown"},
 	}
 	for _, c := range cases {
 		if script := lyricsScript(c.text); script != c.want {

@@ -166,6 +166,11 @@ function LyricsProviderOptions({ providers, disabled, change }: { providers: Onl
   </fieldset>;
 }
 
+// Compact mark for the lyrics state; the full label stays in the tooltip.
+function stateMark(state: string) {
+  return ({ ready: "词", unchecked: "未", not_found: "无", instrumental: "纯", needs_review: "审", failed: "错" } as Record<string, string>)[state] ?? "?";
+}
+
 // Compact mark for the lyrics script; the full label stays in the tooltip.
 function scriptMark(script: string) {
   return ({ simplified: "简", traditional: "繁", japanese: "日", korean: "韩", english: "英", french: "法", unknown: "?", unidentified: "—" } as Record<string, string>)[script] ?? "?";
@@ -178,7 +183,7 @@ export function LyricsTrack({ source, notify, onChoose, onEdit, expanded = false
   const provider = source.lyrics?.provider || source.lyrics?.additional_provider || source.lyrics?.community_provider;
   const attempts = [...(source.lyrics?.attempts || []), ...(source.lyrics?.additional_attempts || []), ...(source.lyrics?.community_attempts || [])].sort((a, b) => onlineProviders.findIndex(provider => provider === a.provider) - onlineProviders.findIndex(provider => provider === b.provider));
   return <div className="lyrics-track" data-state={state}>
-    <div className="lyrics-track-label"><span className="lyrics-state" data-present={state === "ready" ? "true" : "false"} title={t(`lyrics.state.${state}`)}><span className="lyrics-glyph" aria-hidden="true" />{t(`lyrics.state.${state}`)}</span>{source.lyrics_script && !source.lyrics?.instrumental && <span className="lyrics-script" data-script={source.lyrics_script} aria-label={t(`lyrics.script.${source.lyrics_script}`)} title={t(`lyrics.script.${source.lyrics_script}`)}>{scriptMark(source.lyrics_script)}</span>}<Button type="button" variant="ghost" size="sm" className="lyrics-edit-action" id={`lyrics-edit-trigger-${source.id}`} aria-expanded={editing} aria-controls={editing ? `audition-${source.id}` : undefined} disabled={disabled} onClick={onEdit}>{t("lyricsEdit.open")}</Button></div>
+    <div className="lyrics-track-label"><span className="lyrics-marks"><span className="lyrics-state" data-state={state} aria-label={t(`lyrics.state.${state}`)} title={t(`lyrics.state.${state}`)}><span className="lyrics-glyph" aria-hidden="true" />{stateMark(state)}</span>{source.lyrics_script && !source.lyrics?.instrumental && <span className="lyrics-script" data-script={source.lyrics_script} aria-label={t(`lyrics.script.${source.lyrics_script}`)} title={t(`lyrics.script.${source.lyrics_script}`)}>{scriptMark(source.lyrics_script)}</span>}</span><Button type="button" variant="ghost" size="sm" className="lyrics-edit-action" id={`lyrics-edit-trigger-${source.id}`} aria-expanded={editing} aria-controls={editing ? `audition-${source.id}` : undefined} disabled={disabled} onClick={onEdit}>{t("lyricsEdit.open")}</Button></div>
     <div className="lyrics-actions">
       <LyricsSearchButton ids={[source.id]} refresh compact iconOnly disabled={disabled} label="lyrics.searchAgain" notify={notify} />
       <Button type="button" variant="outline" size="sm" className="lyrics-action lyrics-choose-inline" id={`track-lyrics-trigger-${source.id}`} aria-label={t("lyrics.choose")} title={t("lyrics.choose")} aria-expanded={expanded} aria-controls={expanded ? `track-lyrics-${source.id}` : undefined} disabled={disabled} onClick={onChoose}><FileMusic size={15} /></Button>

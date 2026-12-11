@@ -161,7 +161,7 @@ test("phone lyric selection opens inline and offers an explicit new tab without 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/library?view=albums&artist=Artist&album=Artist%2FAlbum&lyrics=instrumental");
   await expect(page.locator(".track-row")).toHaveCount(2);
-  await expect(page.locator(".lyrics-state")).toHaveText(["纯音乐", "纯音乐"]);
+  await expect(page.locator(".lyrics-state")).toHaveAttribute("aria-label", "纯音乐");
   await page.getByRole("button", { name: "选择歌词", exact: true }).first().click();
   await page.getByRole("radio", { name: "标记为纯音乐", exact: true }).check();
   await expect(page.getByRole("region", { name: "可滚动歌词正文", exact: true })).toContainText("纯音乐，请欣赏");

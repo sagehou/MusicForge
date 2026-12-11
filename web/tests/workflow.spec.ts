@@ -66,7 +66,7 @@ test("bilingual setup, real incremental build, state preservation and login", as
     const path = join(root, "output/Artist/Album/01.lrc");
     return existsSync(path) ? readFileSync(path, "utf8") : "";
   }).toBe("[00:00.00]CI 同步歌词\n");
-  await expect(page.locator(".lyrics-state")).toContainText("已有歌词");
+  await expect(page.locator(".lyrics-state").first()).toHaveAttribute("aria-label", "已有歌词");
   expect(readFileSync(join(root, "output/Artist/Album/01.opus")).equals(audioBeforeLyrics)).toBe(true);
   await page.getByRole("button", { name: "试听 CI Track", exact: true }).click();
   const audition = page.locator(".artifact-audition");

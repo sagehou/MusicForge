@@ -212,7 +212,7 @@ func lyricsScript(text string) string {
 
 // French lyrics carry accented letters or high-frequency function words that
 // English does not; both share the Latin script, so no rune range separates them.
-var frenchLyrics = regexp.MustCompile(`[àâçéèêëîïôùûüœ]|\b(?:les?|des?|une?|dans|pour|avec|vous|nous|elle|il|que|qui|pas|sur|mon|ton|son)\b`)
+var frenchLyrics = regexp.MustCompile(`[àâçéèêëîïôùûüœ]|\b(?:les?|des?|une?|dans|pour|avec|vous|nous|elle|je|tu|cette|sont|encore|toujours|jamais|rien|très|mais|comme|quand|sans|sous|entre|vers|chez|leur|notre|votre|mes|tes|ses|nos|vos|leurs|aux)\b`)
 
 func rankLyricsCandidates(candidates []lyricsCandidate, source Source) {
 	for i := range candidates {

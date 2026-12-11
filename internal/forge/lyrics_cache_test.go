@@ -233,14 +233,14 @@ func TestLyricsRecommendationUsesMetadataAndScriptWithoutGuessing(t *testing.T) 
 	if _, _, state, _ := a.chooseLyrics(context.Background(), source, []lyricsCandidate{simplified, traditional}, lyricsBatchOptions{MinScore: defaultLyricsMinScore}); state != "needs_review" {
 		t.Fatal("script preference erased conflicting timing", state)
 	}
-	for text, want := range map[string]string{
-		"[ti:爱这风云]\n[00:01.00]hello": "english",
-		"[00:01.00]爱してる":            "japanese",
-		"[00:01.00]하늘과爱":            "korean",
-		"[00:01.00]你好":               "unknown",
+	for _, c := range []struct{ text, want string }{
+		{"[ti:爱这风云]\n[00:01.00]hello", "english"},
+		{"[00:01.00]爱してる", "japanese"},
+		{"[00:01.00]하늘과爱", "korean"},
+		{"[00:01.00]你好", "unknown"},
 	} {
-		if script := lyricsScript(text); script != want {
-			t.Fatalf("script for %q = %q, want %q", text, script, want)
+		if script := lyricsScript(c.text); script != c.want {
+			t.Fatalf("script for %q = %q, want %q", c.text, script, c.want)
 		}
 	}
 }
@@ -338,16 +338,17 @@ func TestLyricsSearchCacheIsBoundedAndPrunesExpiredRecords(t *testing.T) {
 }
 
 func TestLyricsScriptSeparatesLanguagesSharingLatinAndHan(t *testing.T) {
-	for text, want := range map[string]string{
-		"[00:01.00]君の知らない物語":   "japanese",
-		"[00:01.00]사랑은 언제나":    "korean",
-		"[00:01.00]Here comes the sun": "english",
-		"[00:01.00]Je t'aime encore":  "french",
-		"[00:01.00]愛這風雲":            "traditional",
-		"[00:01.00]爱着":              "unknown",
-	} {
-		if script := lyricsScript(text); script != want {
-			t.Fatalf("script for %q = %q, want %q", text, script, want)
+	cases := []struct{ text, want string }{
+		{"[00:01.00]Here comes the sun", "english"},
+		{"[00:01.00]Je t'aime encore", "french"},
+		{"[00:01.00]君の知らない物語", "japanese"},
+		{"[00:01.00]사랑은 언제나", "korean"},
+		{"[00:01.00]愛這風雲", "traditional"},
+		{"[00:01.00]爱着", "unknown"},
+	}
+	for _, c := range cases {
+		if script := lyricsScript(c.text); script != c.want {
+			t.Fatalf("script for %q = %q, want %q", c.text, script, c.want)
 		}
 	}
 }

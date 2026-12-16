@@ -42,11 +42,11 @@ async function expectCoverBadgesFit(page: Page) {
   expect(await badges.evaluateAll(nodes => nodes.flatMap(badge => {
     const group = badge.closest(".library-group")!;
     const cover = group.querySelector(".library-cover-open")!.getBoundingClientRect();
-    const checkbox = group.querySelector("input")!.getBoundingClientRect();
+    const selection = group.querySelector(".library-group-select")!.getBoundingClientRect();
     const box = badge.getBoundingClientRect();
     const label = badge.querySelector<HTMLElement>(".badge-label-short")!;
     const fits = box.x >= cover.x && box.right <= cover.right + 1 && box.y >= cover.y && box.bottom <= cover.bottom + 1;
-    const separate = box.bottom <= checkbox.y || box.y >= checkbox.bottom || box.right <= checkbox.x || box.x >= checkbox.right;
+    const separate = selection.top >= cover.bottom - 1;
     const readable = parseFloat(getComputedStyle(label).fontSize) >= 12 && label.scrollWidth <= label.clientWidth + 1 && label.getBoundingClientRect().height <= parseFloat(getComputedStyle(label).lineHeight) + 1;
     return fits && separate && readable ? [] : [{ status: badge.textContent, fits, separate, readable }];
   }))).toEqual([]);

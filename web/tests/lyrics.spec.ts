@@ -467,7 +467,7 @@ test("lyrics selection, background progress, stop and bilingual mobile UI", asyn
   await page.getByRole("button", { name: "Stop lyrics search", exact: true }).click();
   await page.goto("/library?view=albums&artist=Artist&album=Artist%2FAlbum");
   await page.locator(".lyrics-details > summary").click();
-  await expect(page.locator(".lyrics-track")).toContainText("No match");
+  await expect(page.locator(".lyrics-state")).toHaveAttribute("title", "No match");
   await page.getByRole("button", { name: "Search again", exact: true }).click();
   await expect.poll(() => requests.length).toBe(3);
   expect(requests.at(-1)).toEqual({ ids: [1], refresh: true });
@@ -481,7 +481,7 @@ test("lyrics selection, background progress, stop and bilingual mobile UI", asyn
   await page.screenshot({ path: "test-results/lyrics-mobile-zh-CN.png", fullPage: true });
   await page.getByRole("link", { name: "去音乐库选曲", exact: true }).click();
   await page.locator(".lyrics-details > summary").click();
-  await expect(page.locator(".lyrics-track")).toContainText("未找到");
+  await expect(page.locator(".lyrics-state")).toHaveAttribute("title", "未找到");
 });
 
 test("lyrics candidates keep partial results, preview languages and save an explicit selection", async ({ page }) => {

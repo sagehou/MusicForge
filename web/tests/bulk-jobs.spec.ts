@@ -198,6 +198,7 @@ test("jobs support page and filtered selection, mixed states and accurate bulk r
   await expect(page.locator(".selection-bar").getByRole("button", { name: "删除记录", exact: true })).toBeVisible();
   changed = 0;
   await page.locator(".selection-bar").getByRole("button", { name: "删除记录", exact: true }).click();
+  await page.locator(".confirm-dialog").getByRole("button", { name: "删除记录", exact: true }).click();
   await expect.poll(() => requests.length).toBe(3);
   expect(requests[2]).toEqual({ action: "delete", all: true, state: "failed", include_repairs: true });
   await expect(page.locator(".toast")).toContainText("没有符合操作条件的任务");

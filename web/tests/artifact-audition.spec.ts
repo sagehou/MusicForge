@@ -80,7 +80,7 @@ test("candidate review loads output audio on request, retries and stops on colla
   await expect(page.locator("audio")).toHaveCount(0);
   await openWorkbench(page, "lyrics");
   const maintenance = page.locator("#workbench-panel-lyrics .content-maintenance");
-  await maintenance.getByRole("button", { name: "All 2", exact: true }).click();
+  await maintenance.getByRole("radio", { name: "All 2", exact: true }).click();
   await page.locator("#maintenance-search-91").click();
   const picker = page.locator("#maintenance-picker-91");
   await picker.getByLabel("Title or artist", { exact: true }).fill("Retained audition draft");
@@ -206,7 +206,8 @@ test("individual lyric lines keep repeats and translations while editing and aud
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/library?view=tracks");
   const edit = page.locator("#lyrics-edit-trigger-91");
-  await expect(edit).toHaveText("Edit lyrics");
+  await expect(edit).toHaveAccessibleName("Edit lyrics");
+  await expect(edit).toHaveAttribute("title", "Edit lyrics");
   await page.screenshot({ path: "test-results/lyrics-edit-entry-desktop-light-en.png", animations: "disabled" });
   await edit.focus(); await edit.press("Enter");
   const editor = page.locator(".lyrics-editor"), audio = page.locator(".artifact-audition audio");

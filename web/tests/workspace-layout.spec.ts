@@ -517,7 +517,7 @@ test("saving inline lyrics protects the editor and preserves its review order ac
   await expect(page.locator(".track-row[data-expanded=true]")).toContainText("Song 51");
   await picker.getByRole("button", { name: "Previous track", exact: true }).click();
   await expect(picker.locator(".detail-heading")).toContainText("Song 50");
-  await expect(page.locator(".track-row[data-expanded=true]")).toContainText("Available");
+  await expect(page.locator(".track-row[data-expanded=true] .lyrics-state")).toHaveAttribute("title", "Available");
   await expect(picker.getByRole("radio")).toBeChecked();
   expect(searches).toBe(0);
   await picker.getByRole("button", { name: "Close lyrics selection", exact: true }).click();

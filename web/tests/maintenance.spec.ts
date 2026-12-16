@@ -366,7 +366,7 @@ test("workbench finds lyric candidates and saves pasted LRC for the scoped playa
   releaseSave();
   await expect(editor).toHaveCount(0);
   await expect(list).toContainText("Nothing needs attention in this scope.");
-  await list.getByRole("radio", { name: "All", exact: true }).click();
+  await list.getByRole("radio", { name: "All 2", exact: true }).click();
   await expect(list.locator(".content-maintenance-list > li")).toHaveCount(2);
   await expect(list).toContainText("Available");
   await expect(list.getByRole("button", { name: "Edit lyrics", exact: true })).toHaveCount(2);

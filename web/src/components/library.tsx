@@ -441,11 +441,11 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
       if (next) void step(next, true);
       return;
     }
-    void clearDetails();
     if (next && rows.some(row => row.id === next && row.output_present && row.output)) {
       setLyricsID(next);
       return;
     }
+    void clearDetails();
     if (next) void step(next, true);
     const index = rows.findIndex(row => row.id === source.id);
     const neighbor = remove ? [...rows.slice(index + 1), ...rows.slice(0, index).reverse()].find(row => row.output_present && row.output) : source;
@@ -521,16 +521,16 @@ export function Library({ notify, onDirtyChange }: { notify: Notice; onDirtyChan
           <button role="radio" aria-checked={layout === "grid"} tabIndex={layout === "grid" ? 0 : -1} aria-label={t("library.grid")} title={t("library.grid")} onClick={event => { setLayout("grid"); savePreference("layout", "grid"); setOptionsOpen(false); event.currentTarget.closest("details")?.querySelector("summary")?.focus(); }}><Grid2X2 size={17} /></button>
           <button role="radio" aria-checked={layout === "list"} tabIndex={layout === "list" ? 0 : -1} aria-label={t("library.list")} title={t("library.list")} onClick={event => { setLayout("list"); savePreference("layout", "list"); setOptionsOpen(false); event.currentTarget.closest("details")?.querySelector("summary")?.focus(); }}><List size={17} /></button>
         </div>}
-            <select disabled={editorBusy} aria-label={t("library.filter")} value={filter} onChange={event => { updateFilter(() => setFilter(event.target.value)); setOptionsOpen(false); }}><option value="all">{t("library.allStatuses")}</option>{priority.slice().reverse().map(state => <option value={state} key={state}>{statusLabel(state)}</option>)}</select>
-            <select disabled={editorBusy} aria-label={t("lyrics.filter")} value={lyricsFilter} onChange={event => { updateFilter(() => setLyricsFilter(event.target.value as LyricsMatchState | "all")); setOptionsOpen(false); }}><option value="all">{t("lyrics.allStates")}</option>{lyricsMatchStates.map(state => <option value={state} key={state}>{t(`lyrics.state.${state}`)}</option>)}</select>
-            <select disabled={editorBusy} aria-label={t("lyrics.scriptFilter")} value={scriptFilter} onChange={event => { updateFilter(() => setScriptFilter(event.target.value as ScriptFilter)); setOptionsOpen(false); }}>{scriptFilters.map(script => <option value={script} key={script}>{t(`lyrics.script.${script}`)}</option>)}</select>
-            {!isAlbum && <select disabled={editorBusy} aria-label={t("library.sort")} value={sort} onChange={event => { updateFilter(() => setSort(event.target.value)); setOptionsOpen(false); }}><option value="name">{t("library.sortName")}</option><option value="attention">{t("library.sortAttention")}</option></select>}
+            <select disabled={editorBusy} aria-label={t("library.filter")} value={filter} onChange={event => { const value = event.currentTarget.value; updateFilter(() => setFilter(value)); setOptionsOpen(false); }}><option value="all">{t("library.allStatuses")}</option>{priority.slice().reverse().map(state => <option value={state} key={state}>{statusLabel(state)}</option>)}</select>
+            <select disabled={editorBusy} aria-label={t("lyrics.filter")} value={lyricsFilter} onChange={event => { const value = event.currentTarget.value; updateFilter(() => setLyricsFilter(value as LyricsMatchState | "all")); setOptionsOpen(false); }}><option value="all">{t("lyrics.allStates")}</option>{lyricsMatchStates.map(state => <option value={state} key={state}>{t(`lyrics.state.${state}`)}</option>)}</select>
+            <select disabled={editorBusy} aria-label={t("lyrics.scriptFilter")} value={scriptFilter} onChange={event => { const value = event.currentTarget.value; updateFilter(() => setScriptFilter(value as ScriptFilter)); setOptionsOpen(false); }}>{scriptFilters.map(script => <option value={script} key={script}>{t(`lyrics.script.${script}`)}</option>)}</select>
+            {!isAlbum && <select disabled={editorBusy} aria-label={t("library.sort")} value={sort} onChange={event => { const value = event.currentTarget.value; updateFilter(() => setSort(value)); setOptionsOpen(false); }}><option value="name">{t("library.sortName")}</option><option value="attention">{t("library.sortAttention")}</option></select>}
 
           </div>
         </details>
         </div>
       </div>
-        <div className="search"><Search size={17} aria-hidden="true" /><input type="search" disabled={editorBusy} aria-label={t("library.search")} placeholder={t("library.searchPlaceholder")} value={query} onChange={event => { if (isComposing(event)) return; updateFilter(() => setQuery(event.target.value)); }} onCompositionEnd={event => updateFilter(() => setQuery(event.currentTarget.value))} />{query && <button disabled={editorBusy} aria-label={t("library.clearSearch")} title={t("library.clearSearch")} onClick={() => updateFilter(() => setQuery(""))}><X size={16} /></button>}</div>
+        <div className="search"><Search size={17} aria-hidden="true" /><input type="search" disabled={editorBusy} aria-label={t("library.search")} placeholder={t("library.searchPlaceholder")} value={query} onChange={event => { if (isComposing(event)) return; const value = event.currentTarget.value; updateFilter(() => setQuery(value)); }} onCompositionEnd={event => { const value = event.currentTarget.value; updateFilter(() => setQuery(value)); }} />{query && <button disabled={editorBusy} aria-label={t("library.clearSearch")} title={t("library.clearSearch")} onClick={() => updateFilter(() => setQuery(""))}><X size={16} /></button>}</div>
       {(filter !== "all" || lyricsFilter !== "all" || scriptFilter !== "all") && <div className="active-filters" role="group" aria-label={t("library.activeFilters")}>
         {filter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: statusLabel(filter) })} onClick={() => updateFilter(() => setFilter("all"))}><span>{t("library.filter")} · {statusLabel(filter)}</span><X size={12} /></button>}
         {lyricsFilter !== "all" && <button disabled={editorBusy} aria-label={t("library.removeFilter", { name: t(`lyrics.state.${lyricsFilter}`) })} onClick={() => updateFilter(() => setLyricsFilter("all"))}><span>{t("lyrics.filter")} · {t(`lyrics.state.${lyricsFilter}`)}</span><X size={12} /></button>}

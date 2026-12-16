@@ -1813,7 +1813,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 .track-facts-compact .track-fact-sizes dt { display: inline; font-size: 0.75rem; color: var(--muted); }
 .track-facts-compact .track-fact-sizes dd + dt { margin-left: 8px; }
 
-.track-output .ui-button { width: 28px; height: 28px; min-height: 28px; padding: 4px; }
+.track-output .ui-button { width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 4px; }
 /* Compact icon buttons keep their visual size and extend the pointer target to 32px
    through a transparent overlay, so dense rows stay unchanged. Coarse pointers
    already receive 44px boxes below, where an overlay would overlap its neighbours. */
@@ -3044,7 +3044,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
   .selection-more > summary, .library-comparison > summary,
   .lyrics-more-actions > summary,
   .check-field, .checkbox-target, .info-hint > summary { min-height: 44px; }
-  .button-icon, .heading-preferences > summary, .library-options > summary,
+  .track-output .ui-button, .button-icon, .heading-preferences > summary, .library-options > summary,
   .detail-heading .ui-button, .track-title-line .track-audition-trigger,
   .track-lyrics .lyrics-actions .lyrics-action, .lyrics-details > summary,
   .track-lyrics .lyrics-edit-action, .info-hint > summary, .checkbox-target { width: 44px; min-width: 44px; height: 44px; }

@@ -118,14 +118,14 @@ test("bilingual setup, real incremental build, state preservation and login", as
   const sourceBytes = readFileSync(sourcePath);
   await deleteArtifacts.click();
   const confirmDialog = page.locator(".confirm-dialog");
-  await expect(confirmDialog).toHaveText("Permanently delete the 1 selected artifact and its managed lyrics? Source files are kept. Later scans may rebuild artifacts whose sources still exist.");
+  await expect(confirmDialog).toHaveAccessibleName("Permanently delete the 1 selected artifact and its managed lyrics? Source files are kept. Later scans may rebuild artifacts whose sources still exist.");
   await confirmDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(confirmDialog).toHaveCount(0);
   await expect(deleteArtifacts).toBeFocused();
   expect(existsSync(join(root, "output/Artist/Album/01.opus"))).toBe(true);
   await setPreference(page, "language", "zh-CN");
   await page.getByRole("button", { name: "删除所选产物", exact: true }).click();
-  await expect(page.locator(".confirm-dialog")).toHaveText("永久删除所选的 1 首产物及其托管歌词？源文件会保留，后续扫描可能重新生成源文件仍存在的产物。");
+  await expect(page.locator(".confirm-dialog")).toHaveAccessibleName("永久删除所选的 1 首产物及其托管歌词？源文件会保留，后续扫描可能重新生成源文件仍存在的产物。");
   await page.locator(".confirm-dialog").getByRole("button", { name: "删除所选产物", exact: true }).click();
   await expect.poll(() => existsSync(join(root, "output/Artist/Album/01.opus"))).toBe(false);
   await expect.poll(() => existsSync(join(root, "output/Artist/Album/01.lrc"))).toBe(false);

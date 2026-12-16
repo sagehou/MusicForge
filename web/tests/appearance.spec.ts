@@ -193,10 +193,10 @@ test("partial selection, keyboard focus and settings switches stay usable", asyn
   await expect(first).toBeFocused();
   expect(await first.evaluate(element => getComputedStyle(element).outlineStyle)).not.toBe("none");
   expect(await first.evaluate(element => parseFloat(getComputedStyle(element).outlineWidth))).toBeGreaterThan(0);
-  const controls = [all, toolbar.getByText("2 tracks", { exact: true }), page.getByRole("button", { name: "Build selected", exact: true }), page.getByRole("button", { name: "Clear selection", exact: true })];
+  const more = page.locator(".selection-more > summary");
+  const controls = [all, more, toolbar.getByText("2 tracks", { exact: true }), page.getByRole("button", { name: "Build selected", exact: true }), page.getByRole("button", { name: "Clear selection", exact: true })];
   const centers = await Promise.all(controls.map(async control => { const box = (await control.boundingBox())!; return box.y + box.height / 2; }));
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
-  const more = page.locator(".selection-more > summary");
   const moreBefore = (await more.boundingBox())!;
   await expect(page.getByRole("button", { name: "Preview selected build", exact: true })).toBeHidden();
   await more.press("Enter");

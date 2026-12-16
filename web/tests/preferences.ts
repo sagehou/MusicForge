@@ -37,8 +37,8 @@ export async function openSelectionActions(page: Page) {
   if (!await menu.evaluate(node => (node as HTMLDetailsElement).open)) await menu.locator(":scope > summary").click();
   await expect.poll(() => menu.evaluate(element => {
     const content = element.querySelector(".selection-more-body")!.getBoundingClientRect();
-    return content.bottom - element.getBoundingClientRect().bottom;
-  }), { message: "Expanded selection actions must fit inside their disclosure" }).toBeLessThanOrEqual(1);
+    return content.bottom - element.closest(".selection-bar")!.getBoundingClientRect().bottom;
+  }), { message: "Expanded selection actions must fit inside the selection bar" }).toBeLessThanOrEqual(1);
 }
 
 export async function openWorkbench(page: Page, view: "lyrics" | "covers" | "issues" | "loudness" | "suggestions" | "history" | "storage" = "lyrics") {

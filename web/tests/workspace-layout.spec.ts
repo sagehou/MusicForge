@@ -335,7 +335,7 @@ test("phone pages retain real content, readable facts and inline song details in
 test("album rows expose useful audio facts and toggle song and lyric details directly below the row", async ({ page }) => {
   await setup(page);
   const longTitle = "Song 03 · 海岸与夜晚的音乐记录 · Complete Sessions and Alternative Recording";
-  await routeLibrary(page, route => route.fulfill({ json: tracks.slice(0, 3).map((source, index) => index === 2 ? { ...source, title: longTitle, artist: "Guest Vocalist", metadata: { ...source.metadata, albumartist: "River Ensemble" } } : source) }));
+  await routeLibrary(page, route => route.fulfill({ json: tracks.slice(0, 3).map((source, index) => index === 2 ? { ...source, lyrics: { ...source.lyrics, state: "ready" }, lyrics_script: "simplified", title: longTitle, artist: "Guest Vocalist", metadata: { ...source.metadata, albumartist: "River Ensemble" } } : source) }));
   await page.route("**/api/library/*/lyrics/candidates", route => route.fulfill({ json: { query: "Song 01", groups: [] } }));
   await page.goto("/library?view=albums&artist=Artist&album=Artist%2FAlbum");
   const row = page.locator(".track-row").first();
@@ -345,12 +345,27 @@ test("album rows expose useful audio facts and toggle song and lyric details dir
     await page.setViewportSize({ width, height: 1000 });
     const facts = row.locator(".track-facts-compact");
     await expectCompactAlbumFacts(facts, width > 1100 ? 1 : 2);
+    const marks = page.locator(".track-row").nth(2).locator(".lyrics-state, .lyrics-script, .lyrics-edit-action > span");
+    await expect(marks).toHaveText(["词", "简", "编"]);
+    const boxes = await marks.evaluateAll(nodes => nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const text = range.getBoundingClientRect();
+      const dx = (text.left + text.right - box.left - box.right) / 2;
+      const dy = (text.top + text.bottom - box.top - box.bottom) / 2;
+      return { top: box.top, bottom: box.bottom, width: box.width, height: box.height, offset: Math.max(Math.abs(dx), Math.abs(dy)) };
+    }));
+    expect(Math.max(...boxes.map(box => box.bottom)) - Math.min(...boxes.map(box => box.top))).toBeLessThanOrEqual(24);
+    for (const box of boxes) {
+      expect(box.width).toBeGreaterThan(0);
+      expect(box.width).toBe(box.height);
+      expect(box.offset).toBeLessThanOrEqual(2);
+    }
     if (width <= 600) {
       await expect(facts.locator(".track-spec-chip")).toBeVisible();
       for (const fact of await facts.locator(".track-bitrate, .track-fact-sizes").all()) await expect(fact).toBeHidden();
-      // The narrowest screen wraps the edit action below the readable lyric state.
       expect((await row.boundingBox())!.height).toBeLessThanOrEqual(width === 320 ? 140 : 116);
-      expect(await row.locator(".lyrics-marks").evaluate(element => element.getBoundingClientRect().height <= 24)).toBe(true);
       const titleBox = (await row.locator(".track-name").boundingBox())!;
       const durationBox = (await row.locator(".track-duration").boundingBox())!;
       expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(durationBox.x);
